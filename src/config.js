@@ -23,9 +23,36 @@ export const LIST_TTL_MS = 60_000;
 export const FREE_CACHE_TTL_MS = 45_000;
 export const CHALLENGE_CACHE_TTL_MS = 5 * 60_000;
 export const UPSTREAM_TIMEOUT_MS = 15_000;
+export const UPSTREAM_ATTEMPT_TIMEOUT_MS = 5_500;
+export const UPSTREAM_RETRY_CAP_MS = 30_000;
+export const UPSTREAM_RETRY_BACKOFF_MS = 250;
+export const UPSTREAM_RETRY_BACKOFF_CAP_MS = 2_000;
 export const RATE_LIMIT_PER_MIN = 30;
 export const CIRCUIT_FAILURES = 5;
 export const CIRCUIT_OPEN_MS = 30_000;
+
+function envPositiveInt(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+export function upstreamTimeoutMs() {
+  return envPositiveInt("UPSTREAM_TIMEOUT_MS", UPSTREAM_TIMEOUT_MS);
+}
+
+export function upstreamAttemptTimeoutMs() {
+  return envPositiveInt("UPSTREAM_ATTEMPT_TIMEOUT_MS", UPSTREAM_ATTEMPT_TIMEOUT_MS);
+}
+
+export function upstreamRetryCapMs() {
+  return envPositiveInt("UPSTREAM_RETRY_CAP_MS", UPSTREAM_RETRY_CAP_MS);
+}
+
+export function upstreamRetryBackoffMs() {
+  return envPositiveInt("UPSTREAM_RETRY_BACKOFF_MS", UPSTREAM_RETRY_BACKOFF_MS);
+}
 
 export function loadAllowlist() {
   return JSON.parse(readFileSync(join(here, "allowlist.json"), "utf8"));

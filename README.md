@@ -25,6 +25,10 @@ npm start
 | `GATEWAY_PUBLIC_ORIGIN` | Public origin used for listing drafts after a domain exists. |
 | `ALLOWED_ORIGINS` | Extra browser origins allowed on `POST /mcp`. |
 | `LOG_REQUESTS` | Set to `0` to disable request logs. |
+| `UPSTREAM_TIMEOUT_MS` | Single-attempt timeout for paid or non-retryable upstream calls. Default `15000`. |
+| `UPSTREAM_ATTEMPT_TIMEOUT_MS` | Per-attempt timeout for free read-only retries. Default `5500`. |
+| `UPSTREAM_RETRY_CAP_MS` | Hard overall cap for a free read-only upstream call, including retries. Default `30000`. |
+| `UPSTREAM_RETRY_BACKOFF_MS` | Base backoff before jitter for free read-only retries. Default `250`. |
 
 Do not commit `IP_HASH_SECRET` or any other secret.
 

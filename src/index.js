@@ -16,3 +16,11 @@ server.listen(port, "0.0.0.0", () => {
     `${JSON.stringify({ ts: new Date().toISOString(), msg: "listening", port })}\n`,
   );
 });
+
+function shutdown() {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 14_000).unref();
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
