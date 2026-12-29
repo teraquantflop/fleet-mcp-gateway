@@ -1,0 +1,28 @@
+# Fleet MCP Gateway
+
+Stateless keyless MCP gateway. POST /mcp. Free starter tools answer simple questions and point to deeper paid tools.
+
+## Tools
+
+- pjm_load_regime (free): PJM load regime view
+- pjm_weather_now (free): PJM weather now
+- pjm_weather_load_sensitivity (free): PJM weather load sensitivity
+- fleet_catalog (free): Fleet tool catalog
+- pjm_load_surprise ($0.02): PJM load surprise
+- pjm_load_weather_fit ($0.10): PJM load weather fit
+- pjm_load_outlook_card ($0.25): PJM load outlook card
+- pjm_weather_hourly ($0.05): PJM weather hourly
+- gpu_rental_spot ($0.01): GPU rental spot mark
+- option_price ($0.01): Option fair value and Greeks
+- option_implied_vol ($0.03): Option implied volatility
+
+## Payment
+
+Unpaid paid-tool calls return HTTP 200 with isError true and live x402 terms. Retry with _meta["x402/payment"].
+
+## Links
+
+- https://pjm-nowcast-production.up.railway.app
+- https://pjm-weather-production.up.railway.app
+- https://ai-compute-production.up.railway.app
+- https://derivatives-pricer-production.up.railway.app

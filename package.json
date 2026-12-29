@@ -1,0 +1,20 @@
+{
+  "name": "fleet-mcp-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stateless keyless MCP gateway for the teraquantflop x402 fleet",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --max-http-header-size=65536 src/index.js",
+    "test": "node --max-http-header-size=65536 --test test/*.test.js",
+    "check:banned": "node scripts/banned-words.js",
+    "check:allowlist": "node scripts/allowlist-live.js",
+    "check:secrets": "node scripts/secret-scan.js",
+    "check:identity": "node scripts/commit-identity.js",
+    "check": "npm test && npm run check:banned && npm run check:secrets && npm run check:identity"
+  },
+  "license": "MIT"
+}
