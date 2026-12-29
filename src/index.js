@@ -1,6 +1,13 @@
 import { createServer } from "node:http";
-import { listenPort } from "./config.js";
+import { listenPort, requireStartupConfig } from "./config.js";
 import { createHandler } from "./app.js";
+
+try {
+  requireStartupConfig();
+} catch (err) {
+  process.stderr.write(`${err.message}\n`);
+  process.exit(1);
+}
 
 const port = listenPort();
 const server = createServer(createHandler());

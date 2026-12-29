@@ -12,6 +12,22 @@ npm start
 
 `POST /mcp` speaks Streamable HTTP with JSON responses. `GET /mcp` returns 405.
 
+## Environment
+
+| Variable | Notes |
+|---|---|
+| `IP_HASH_SECRET` | HMAC key for daily IP hashes. Required when `NODE_ENV=production`; the process refuses to start if it is missing. Outside production, a random per-process value is generated when the variable is unset. |
+| `NODE_ENV` | Set to `production` to require `IP_HASH_SECRET`. |
+| `PORT` | Listen port. Default `8080`. |
+| `PAID_ENABLED` | Set to `0` to disable paid tools. |
+| `TOOLS_ENABLED` | Optional comma-separated tool allow list. |
+| `UPSTREAM_*_ENABLED` | Per-upstream kill switches. |
+| `GATEWAY_PUBLIC_ORIGIN` | Public origin used for listing drafts after a domain exists. |
+| `ALLOWED_ORIGINS` | Extra browser origins allowed on `POST /mcp`. |
+| `LOG_REQUESTS` | Set to `0` to disable request logs. |
+
+Do not commit `IP_HASH_SECRET` or any other secret.
+
 ## Tools
 
 Four free tools and seven paid tools. See `llms.txt` and `GET /.well-known/mcp/server-card.json`.

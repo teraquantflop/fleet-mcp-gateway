@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,8 +89,32 @@ export function allowedOrigins() {
   return origins;
 }
 
+let processIpHashSecret = null;
+
+export function isProduction() {
+  return process.env.NODE_ENV === "production";
+}
+
 export function ipHashSecret() {
-  return process.env.IP_HASH_SECRET || "fleet-mcp-gateway-local-ip-hash";
+  const fromEnv = process.env.IP_HASH_SECRET;
+  if (typeof fromEnv === "string" && fromEnv.trim()) return fromEnv;
+  if (isProduction()) {
+    throw new Error(
+      "IP_HASH_SECRET is required when NODE_ENV=production. Refusing to start.",
+    );
+  }
+  if (!processIpHashSecret) {
+    processIpHashSecret = randomBytes(32).toString("hex");
+  }
+  return processIpHashSecret;
+}
+
+export function requireStartupConfig() {
+  ipHashSecret();
+}
+
+export function resetIpHashSecretForTests() {
+  processIpHashSecret = null;
 }
 
 export function listenPort() {
