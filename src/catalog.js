@@ -119,7 +119,7 @@ async function fetchJson(serviceName, path, fetchImpl) {
       method: "GET",
       headers: {
         Accept: "application/json",
-        "User-Agent": "fleet-mcp-gateway/0.1.0 (catalog)",
+        "User-Agent": "fleet-mcp-gateway/0.2.0 (catalog)",
       },
       signal: controller.signal,
       redirect: "error",

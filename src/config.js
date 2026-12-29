@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 
 export const GATEWAY_NAME = "fleet-mcp-gateway";
-export const GATEWAY_VERSION = "0.1.0";
+export const GATEWAY_VERSION = "0.2.0";
 export const GATEWAY_TITLE = "Fleet MCP Gateway";
 
 export const LEGACY_VERSIONS = [
@@ -71,6 +71,21 @@ export function paidEnabled() {
 export function gatewaySettleEnabled() {
   return envFlag("GATEWAY_SETTLE_ENABLED", true);
 }
+
+export function cdpApiKeyId() {
+  return String(process.env.CDP_API_KEY_ID || "").trim();
+}
+
+export function cdpApiKeySecret() {
+  return String(process.env.CDP_API_KEY_SECRET || "").trim();
+}
+
+export function cdpConfigured() {
+  return Boolean(cdpApiKeyId() && cdpApiKeySecret());
+}
+
+export const CDP_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
+export const GATEWAY_PAID_HTTP_PATH = "/v1/load/hourly-history";
 
 export const CATALOG_FETCH_TIMEOUT_MS = 1500;
 export const CATALOG_CACHE_TTL_MS = 45_000;

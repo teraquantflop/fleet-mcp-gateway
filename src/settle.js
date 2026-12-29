@@ -2,7 +2,15 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { draftRemoteUrl, gatewaySettleEnabled } from "./config.js";
+import {
+  CDP_FACILITATOR_URL,
+  GATEWAY_PAID_HTTP_PATH,
+  cdpConfigured,
+  draftRemoteUrl,
+  gatewaySettleEnabled,
+  publicOrigin,
+} from "./config.js";
+import { createCdpJwt } from "./cdp-auth.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const X402 = JSON.parse(readFileSync(join(here, "x402-config.json"), "utf8"));
@@ -18,8 +26,22 @@ export function loadX402Config() {
   return X402;
 }
 
+export function gatewayPublicOrigin() {
+  const origin = publicOrigin();
+  if (origin) return origin.replace(/\/$/, "");
+  return draftRemoteUrl().replace(/\/mcp$/, "");
+}
+
+export function gatewayPaidResourceUrl() {
+  return `${gatewayPublicOrigin()}${GATEWAY_PAID_HTTP_PATH}`;
+}
+
+export function encodePaymentRequired(challenge) {
+  return Buffer.from(JSON.stringify(challenge), "utf8").toString("base64");
+}
+
 export function gatewayPaidChallenge(toolName, description) {
-  const resourceUrl = `${draftRemoteUrl()}#${toolName}`;
+  const resourceUrl = gatewayPaidResourceUrl();
   const accepts = Object.keys(X402.payTo).map((network) => ({
     scheme: "exact",
     network,
@@ -101,14 +123,39 @@ export function requirementsForPayment(challenge, payment) {
   return { ok: true, payload, requirements: match };
 }
 
-async function postFacilitator(path, body, fetchImpl) {
-  const url = `${X402.facilitatorUrl.replace(/\/$/, "")}${path}`;
+function facilitatorForNetwork(network) {
+  if (network === "eip155:8453" && cdpConfigured()) {
+    return {
+      name: "cdp",
+      base: CDP_FACILITATOR_URL,
+      auth: true,
+    };
+  }
+  return {
+    name: "payai",
+    base: X402.facilitatorUrl,
+    auth: false,
+  };
+}
+
+async function postFacilitator(path, body, fetchImpl, facilitator) {
+  const base = (facilitator?.base || X402.facilitatorUrl).replace(/\/$/, "");
+  const url = `${base}${path}`;
+  const headers = { "Content-Type": "application/json", Accept: "application/json" };
+  if (facilitator?.auth) {
+    const parsed = new URL(url);
+    headers.Authorization = `Bearer ${createCdpJwt({
+      method: "POST",
+      host: parsed.host,
+      path: parsed.pathname,
+    })}`;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   try {
     const response = await fetchImpl(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers,
       body: JSON.stringify(body),
       signal: controller.signal,
     });
@@ -147,15 +194,45 @@ export async function verifyAndSettle({ payment, challenge, fetchImpl } = {}) {
     paymentPayload: matched.payload,
     paymentRequirements: matched.requirements,
   };
+  const primary = facilitatorForNetwork(matched.requirements.network);
+  const fallback =
+    primary.name === "cdp"
+      ? { name: "payai", base: X402.facilitatorUrl, auth: false }
+      : null;
+
+  async function verifyWith(facilitator) {
+    return postFacilitator("/verify", body, doFetch, facilitator);
+  }
+  async function settleWith(facilitator) {
+    return postFacilitator("/settle", body, doFetch, facilitator);
+  }
+
+  let used = primary;
   let verified;
   try {
-    verified = await postFacilitator("/verify", body, doFetch);
+    verified = await verifyWith(used);
+    if (fallback && (verified.status === 401 || verified.status === 403 || verified.json?.isValid !== true)) {
+      used = fallback;
+      verified = await verifyWith(used);
+    }
   } catch (err) {
-    return {
-      ok: false,
-      reason: "facilitator",
-      message: `Facilitator verify failed: ${err.message}`,
-    };
+    if (!fallback) {
+      return {
+        ok: false,
+        reason: "facilitator",
+        message: `Facilitator verify failed: ${err.message}`,
+      };
+    }
+    used = fallback;
+    try {
+      verified = await verifyWith(used);
+    } catch (fallbackErr) {
+      return {
+        ok: false,
+        reason: "facilitator",
+        message: `Facilitator verify failed: ${fallbackErr.message}`,
+      };
+    }
   }
   if (!verified.json || verified.json.isValid !== true) {
     return {
@@ -170,13 +247,29 @@ export async function verifyAndSettle({ payment, challenge, fetchImpl } = {}) {
   }
   let settled;
   try {
-    settled = await postFacilitator("/settle", body, doFetch);
+    settled = await settleWith(used);
+    if (fallback && used.name === "cdp" && settled.json?.success !== true) {
+      used = fallback;
+      settled = await settleWith(used);
+    }
   } catch (err) {
-    return {
-      ok: false,
-      reason: "facilitator",
-      message: `Facilitator settle failed: ${err.message}`,
-    };
+    if (!(fallback && used.name === "cdp")) {
+      return {
+        ok: false,
+        reason: "facilitator",
+        message: `Facilitator settle failed: ${err.message}`,
+      };
+    }
+    used = fallback;
+    try {
+      settled = await settleWith(used);
+    } catch (fallbackErr) {
+      return {
+        ok: false,
+        reason: "facilitator",
+        message: `Facilitator settle failed: ${fallbackErr.message}`,
+      };
+    }
   }
   if (!settled.json || settled.json.success !== true) {
     return {

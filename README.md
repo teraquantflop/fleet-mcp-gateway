@@ -8,7 +8,7 @@
 
 Pro-grade energy-related analytics. One MCP endpoint gives AI agents power nowcasts, load-regime signals, weather, GPU prices and option models, ready to visualize. Free catalog tools, pay-per-call data via x402. Built with Grok Build agents.
 
-Free starter tools answer simple questions. Paid tools wrap existing public x402 routes, except `pjm_load_hourly_history`, which is paid at the gateway because the upstream series is free. Existing paid tools still have the upstream verify and settle payment. This repository holds routing, guards, logging, payment for that one gateway-paid tool, and tests.
+Free starter tools answer simple questions. Paid tools wrap existing public x402 routes, except `pjm_load_hourly_history`, which is paid at the gateway because the upstream series is free. That gateway-native resource is listed at `GET /.well-known/x402` and probed at `GET /v1/load/hourly-history`. Existing paid tools still have the upstream verify and settle payment. This repository holds routing, guards, logging, payment for that one gateway-paid tool, and tests.
 
 ## Why this exists
 
@@ -87,6 +87,8 @@ The process speaks MCP JSON-RPC over stdin/stdout (newline-delimited). Glama-sty
 | `PORT` | Listen port. Default `8080`. |
 | `PAID_ENABLED` | Set to `0` to disable paid tools. |
 | `GATEWAY_SETTLE_ENABLED` | Set to `0` to keep gateway-paid challenges but refuse settlement and never serve that tool's data. Default on. |
+| `CDP_API_KEY_ID` | Optional. With `CDP_API_KEY_SECRET`, Base settlement for the gateway-paid resource uses the CDP facilitator. |
+| `CDP_API_KEY_SECRET` | Optional CDP API key secret. If either CDP variable is missing, Base falls back to PayAI. |
 | `TOOLS_ENABLED` | Optional comma-separated tool allow list. |
 | `UPSTREAM_*_ENABLED` | Per-upstream kill switches. |
 | `GATEWAY_PUBLIC_ORIGIN` | Public origin used for listing drafts after a domain exists. |

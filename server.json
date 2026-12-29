@@ -3,7 +3,7 @@
   "name": "io.github.teraquantflop/fleet-mcp-gateway",
   "title": "Fleet MCP Gateway",
   "description": "Free PJM load and weather starters plus paid x402 tools for zones, GPU marks and option Greeks.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "remotes": [
     {
       "type": "streamable-http",

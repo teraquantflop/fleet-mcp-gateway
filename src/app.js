@@ -10,6 +10,13 @@ import {
 } from "./config.js";
 import { llmsTxt, serverCard, serverJson } from "./docs.js";
 import {
+  fulfillGatewayPaid,
+  parseGatewayPaidArgs,
+  paymentRequiredHeader,
+} from "./gateway-paid.js";
+import { GATEWAY_PAID_HTTP_PATH } from "./config.js";
+import { x402Discovery, x402Resources } from "./x402-discovery.js";
+import {
   classifyClient,
   clientIp,
   fingerprintOf,
@@ -141,6 +148,57 @@ export function createHandler({ fetchImpl } = {}) {
         send(res, 200, url.pathname === "/install.md" ? installMd : skillMd, {
           "Content-Type": "text/markdown; charset=utf-8",
         });
+        return;
+      }
+      if (
+        req.method === "GET" &&
+        (url.pathname === "/.well-known/x402" || url.pathname === "/.well-known/x402.json")
+      ) {
+        send(res, 200, x402Discovery());
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/.well-known/x402-resources") {
+        send(res, 200, x402Resources());
+        return;
+      }
+      if (url.pathname === GATEWAY_PAID_HTTP_PATH && (req.method === "GET" || req.method === "HEAD")) {
+        const args = parseGatewayPaidArgs(Object.fromEntries(url.searchParams.entries()));
+        const payment =
+          req.headers["payment-signature"] ||
+          req.headers["x-payment"] ||
+          req.headers["x-payment-signature"] ||
+          null;
+        const outcome = await fulfillGatewayPaid({
+          args,
+          payment,
+          fetchImpl,
+          client: { clientName: "http", clientClass: "sdk" },
+        });
+        if (outcome.status === 402) {
+          send(
+            res,
+            402,
+            {
+              error: "payment_required",
+              message: "Decode the PAYMENT-REQUIRED header for x402 exact USDC terms.",
+              x402Version: 2,
+            },
+            { "PAYMENT-REQUIRED": paymentRequiredHeader(outcome.challenge) },
+          );
+          return;
+        }
+        if (!outcome.ok) {
+          send(res, outcome.status || 502, { error: outcome.error || "request_failed" });
+          return;
+        }
+        const headers = {};
+        if (outcome.settlement) {
+          headers["PAYMENT-RESPONSE"] = Buffer.from(
+            JSON.stringify(outcome.settlement),
+            "utf8",
+          ).toString("base64");
+        }
+        send(res, 200, outcome.body, headers);
         return;
       }
       if (url.pathname === "/mcp" && req.method === "GET") {

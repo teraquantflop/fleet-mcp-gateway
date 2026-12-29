@@ -1,7 +1,7 @@
 {
   "name": "fleet-mcp-gateway",
   "title": "Fleet MCP Gateway",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Stateless MCP front door for PJM load, weather, GPU rental marks, and option tools.",
   "remotes": [
     {

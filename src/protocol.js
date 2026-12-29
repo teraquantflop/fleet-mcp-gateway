@@ -10,7 +10,8 @@ import {
   paidEnabled,
 } from "./config.js";
 import { fleetCatalog } from "./docs.js";
-import { shapeLoadHistory, withGpuHistorySummary } from "./history.js";
+import { fulfillGatewayPaid } from "./gateway-paid.js";
+import { withGpuHistorySummary } from "./history.js";
 import {
   decodePaymentRequired,
   decodeSettlement,
@@ -20,7 +21,6 @@ import {
 } from "./payment.js";
 import { getPrompt, listPrompts } from "./prompts.js";
 import { withRegimeState } from "./regime.js";
-import { gatewayPaidChallenge, verifyAndSettle } from "./settle.js";
 import { TOOL_BY_NAME, listTools } from "./tools.js";
 import { callUpstream, routeForTool } from "./upstream.js";
 import { fixHint, validateToolArguments } from "./validate.js";
@@ -548,45 +548,22 @@ async function handleGatewayPaid({
   fetchImpl,
   client,
 }) {
-  const challenge = gatewayPaidChallenge(name, TOOL_BY_NAME.get(name)?.title);
-  if (!payment) {
+  const outcome = await fulfillGatewayPaid({ args, payment, fetchImpl, client });
+  if (outcome.status === 402) {
     return {
       status: 200,
-      body: rpcResult(id, paymentRequiredResult(challenge, name, route.priceUsd, modern)),
+      body: rpcResult(
+        id,
+        paymentRequiredResult(outcome.challenge, name, route.priceUsd, modern),
+      ),
       tool: name,
-      resultClass: "payment_required",
+      resultClass: outcome.resultClass || "payment_required",
       priceUsd: route.priceUsd,
+      upstreamError: outcome.reason,
+      upstreamErrorClass: outcome.reason,
     };
   }
-
-  const settled = await verifyAndSettle({ payment, challenge, fetchImpl });
-  if (!settled.ok) {
-    const failed = {
-      ...challenge,
-      error: settled.message || "Payment verification failed",
-    };
-    return {
-      status: 200,
-      body: rpcResult(id, paymentRequiredResult(failed, name, route.priceUsd, modern)),
-      tool: name,
-      resultClass: "error",
-      priceUsd: route.priceUsd,
-      upstreamError: settled.reason,
-      upstreamErrorClass: settled.reason,
-    };
-  }
-
-  let upstream;
-  try {
-    upstream = await callUpstream({
-      route: { ...route, name, paid: false },
-      args,
-      paymentHeader: null,
-      client,
-      fetchImpl,
-      cache: true,
-    });
-  } catch (err) {
+  if (!outcome.ok) {
     return {
       status: 200,
       body: rpcResult(
@@ -594,46 +571,20 @@ async function handleGatewayPaid({
         withModern(
           {
             isError: true,
-            content: [{ type: "text", text: `Upstream error: ${err.message}` }],
+            content: [{ type: "text", text: outcome.error || "Gateway paid call failed" }],
+            structuredContent: outcome.body,
           },
           modern,
         ),
       ),
       tool: name,
       resultClass: "error",
-      upstream: route.service,
-      upstreamError: err.upstreamError || err.message,
-      upstreamErrorClass: err.upstreamErrorClass || err.code || err.name || "error",
       priceUsd: route.priceUsd,
     };
   }
-
-  if (upstream.status !== 200) {
-    return {
-      status: 200,
-      body: rpcResult(
-        id,
-        withModern(
-          {
-            isError: true,
-            content: [{ type: "text", text: `Upstream returned HTTP ${upstream.status}` }],
-            structuredContent: upstream.json,
-          },
-          modern,
-        ),
-      ),
-      tool: name,
-      resultClass: "error",
-      upstream: route.service,
-      upstreamStatus: upstream.status,
-      priceUsd: route.priceUsd,
-    };
-  }
-
-  const body = shapeLoadHistory(upstream.json, args);
-  const result = withModern(jsonContent(body), modern);
-  if (settled.settlement) {
-    result._meta = { ...(result._meta || {}), "x402/payment-response": settled.settlement };
+  const result = withModern(jsonContent(outcome.body), modern);
+  if (outcome.settlement) {
+    result._meta = { ...(result._meta || {}), "x402/payment-response": outcome.settlement };
   }
   return {
     status: 200,
@@ -641,10 +592,10 @@ async function handleGatewayPaid({
     tool: name,
     resultClass: "paid_ok",
     upstream: route.service,
-    upstreamStatus: upstream.status,
-    upstreamAttempts: upstream.attempts,
-    upstreamLatencyMs: upstream.latencyMs,
+    upstreamStatus: outcome.upstream?.status,
+    upstreamAttempts: outcome.upstream?.attempts,
+    upstreamLatencyMs: outcome.upstream?.latencyMs,
     priceUsd: route.priceUsd,
-    payerAddress: settled.payer,
+    payerAddress: outcome.payer,
   };
 }
