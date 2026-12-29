@@ -1,3 +1,4 @@
 {
-  "maintainers": ["teraquantflop"]
+  "maintainers": ["teraquantflop"],
+  "description": "Pro-grade energy-related analytics. One MCP endpoint gives AI agents power nowcasts, load-regime signals, weather, GPU prices and option models, ready to visualize. Free catalog tools, pay-per-call data via x402. Built with Grok Build agents."
 }
