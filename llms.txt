@@ -16,6 +16,12 @@ Stateless keyless MCP gateway. POST /mcp. Free starter tools answer simple quest
 - option_price ($0.01): Option fair value and Greeks
 - option_implied_vol ($0.03): Option implied volatility
 
+## Zones and GPU names
+
+PJM zones: BGE, PEPCO, DOM, PSEG, JCPL, RTO.
+GPU names: H100-SXM, H100-PCIe, H200, A100-80GB, A100-40GB, B200, B300, L40S, A10, RTX-4090.
+pjm_weather_load_sensitivity returns the load slope versus temperature and the latest residual. pjm_load_weather_fit returns expected PJM load in MW with a 90% band.
+
 ## Payment
 
 Unpaid paid-tool calls return HTTP 200 with isError true and live x402 terms. Retry with _meta["x402/payment"].

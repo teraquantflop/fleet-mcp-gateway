@@ -84,7 +84,7 @@ export function serverCard() {
 
 export function serverJson() {
   const description =
-    "Free PJM load and weather starters plus paid x402 tools for load, GPU, and options.";
+    "Free PJM load and weather starters plus paid x402 tools for zones, GPU marks and option Greeks.";
   if (description.length > 100) {
     throw new Error("server.json description exceeds 100 characters");
   }
@@ -111,6 +111,14 @@ export function llmsTxt() {
     const price = PRICE[tool.name] === "free" ? "free" : `$${PRICE[tool.name]}`;
     lines.push(`- ${tool.name} (${price}): ${tool.title}`);
   }
+  lines.push("", "## Zones and GPU names", "");
+  lines.push("PJM zones: BGE, PEPCO, DOM, PSEG, JCPL, RTO.");
+  lines.push(
+    "GPU names: H100-SXM, H100-PCIe, H200, A100-80GB, A100-40GB, B200, B300, L40S, A10, RTX-4090.",
+  );
+  lines.push(
+    "pjm_weather_load_sensitivity returns the load slope versus temperature and the latest residual. pjm_load_weather_fit returns expected PJM load in MW with a 90% band.",
+  );
   lines.push("", "## Payment", "");
   lines.push(
     'Unpaid paid-tool calls return HTTP 200 with isError true and live x402 terms. Retry with _meta["x402/payment"].',

@@ -10,6 +10,7 @@ test("every tool has title, annotations, schemas, and an example in the descript
   for (const tool of tools) {
     assert.ok(tool.title);
     assert.equal(tool.annotations.readOnlyHint, true);
+    assert.equal(tool.annotations.destructiveHint, false);
     assert.equal(tool.annotations.idempotentHint, true);
     assert.equal(tool.annotations.openWorldHint, true);
     assert.ok(tool.inputSchema);

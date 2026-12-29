@@ -48,6 +48,34 @@ Do not commit `IP_HASH_SECRET` or any other secret.
 
 Four free tools and seven paid tools. See `llms.txt` and `GET /.well-known/mcp/server-card.json`.
 
+| Name | Access | Cost | Purpose | Key parameters |
+|---|---|---|---|---|
+| `pjm_load_regime` | free | free | PJM RTO load versus the day-ahead forecast, delayed about 3 hours | none |
+| `pjm_weather_now` | free | free | Current load-weighted temperature, HDD, and CDD for six PJM zones | none |
+| `pjm_weather_load_sensitivity` | free | free | Load slope versus temperature and the latest residual; not an expected load level | none |
+| `fleet_catalog` | free | free | Tool list, free versus paid, listed cost, sample calls | none |
+| `pjm_load_surprise` | paid | $0.02 | Newest PJM RTO load hour and surprise in sigma | optional `note` |
+| `pjm_load_weather_fit` | paid | $0.10 | Expected PJM load in MW with a 90% residual band | optional `note` |
+| `pjm_load_outlook_card` | paid | $0.25 | Surprise tails, outages, fuel-mix stress, and STEO together | optional `note` |
+| `pjm_weather_hourly` | paid | $0.05 | Hourly temperature, HDD, and CDD for one PJM zone | `zone`, `start`, `end` |
+| `gpu_rental_spot` | paid | $0.01 | Current GPU rental mark in USD per GPU-hour | optional `gpu`, `pricing` |
+| `option_price` | paid | $0.01 | Option fair value and Greeks when volatility is known | `spot`, `strike`, `rate`, `volatility`, `optionType` |
+| `option_implied_vol` | paid | $0.03 | Implied volatility from one market premium | `underlying`, `strike`, `rate`, `optionType`, `premium` |
+
+PJM zones: BGE, PEPCO, DOM, PSEG, JCPL, RTO. GPU names: H100-SXM, H100-PCIe, H200, A100-80GB, A100-40GB, B200, B300, L40S, A10, RTX-4090.
+
+## Paying for a paid tool
+
+An unpaid paid-tool call returns HTTP 200 with `isError` true and live x402 accepts. The client retries with `_meta["x402/payment"]`.
+
+## Which tool answers which question
+
+- Load versus the day-ahead forecast: `pjm_load_regime`. Newest hour surprise: `pjm_load_surprise`.
+- Current weather across zones: `pjm_weather_now`. Hourly series or a past window: `pjm_weather_hourly`.
+- How load moves with temperature: `pjm_weather_load_sensitivity`. Expected PJM load in MW with a 90% band: `pjm_load_weather_fit`.
+- Tails, outages, and fuel stress together: `pjm_load_outlook_card`. Newest hour only: `pjm_load_surprise`.
+- Fair value when volatility is known: `option_price`. Invert a market premium: `option_implied_vol`.
+
 ## Guards
 
 - Deny-by-default allowlist in `src/allowlist.json`. Any change needs an explicit owner reference in the PR.

@@ -154,9 +154,9 @@ test("invalid Origin is 403", async () => {
   });
 });
 
-test("tools/list stays under about 10 KB", async () => {
+test("tools/list stays under 40 KB after TDQS metadata", async () => {
   await withServer(async (base) => {
     const { text } = await rpc(base, { jsonrpc: "2.0", id: 6, method: "tools/list" });
-    assert.ok(text.length < 12_000, `tools/list is ${text.length} bytes`);
+    assert.ok(text.length < 40_000, `tools/list is ${text.length} bytes`);
   });
 });
