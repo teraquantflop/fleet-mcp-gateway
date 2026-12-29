@@ -1,8 +1,12 @@
 # fleet-mcp-gateway
 
-Stateless, keyless MCP front door for the teraquantflop x402 fleet.
+Pro-grade energy-related analytics. One MCP endpoint gives AI agents power nowcasts, load-regime signals, weather, GPU prices and option models, ready to visualize. Free catalog tools, pay-per-call data via x402. Built with Grok Build agents.
 
 Free starter tools answer simple questions. Paid tools wrap existing public x402 routes. The upstream service verifies and settles payment. This repository holds routing, guards, logging, and tests only.
+
+## Why this exists
+
+fleet-mcp-gateway puts an analytics toolkit behind a single MCP endpoint so any AI assistant can pull grid, weather, compute and options-related data to turn it into charts, videos, and plain-language answers. Accessible by paying only per call with no subscription or account. Designed, tested and operated with Grok Build agents.
 
 ## Run
 

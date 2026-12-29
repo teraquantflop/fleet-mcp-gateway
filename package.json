@@ -2,7 +2,7 @@
   "name": "fleet-mcp-gateway",
   "version": "0.1.0",
   "private": true,
-  "description": "Stateless keyless MCP gateway for the teraquantflop x402 fleet",
+  "description": "Pro-grade energy-related analytics. One MCP endpoint gives AI agents power nowcasts, load-regime signals, weather, GPU prices and option models, ready to visualize. Free catalog tools, pay-per-call data via x402. Built with Grok Build agents.",
   "type": "module",
   "engines": {
     "node": ">=20"
