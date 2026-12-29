@@ -126,5 +126,5 @@ export function listenPort() {
 export function draftRemoteUrl() {
   const origin = publicOrigin();
   if (origin) return `${origin.replace(/\/$/, "")}/mcp`;
-  return "https://fleet-mcp-gateway.example.invalid/mcp";
+  return "https://fleet-mcp-gateway-production.up.railway.app/mcp";
 }
