@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node --max-http-header-size=65536 src/index.js",
+    "start:stdio": "node --max-http-header-size=65536 src/stdio.js",
     "test": "node --max-http-header-size=65536 --test test/*.test.js",
     "check:banned": "node scripts/banned-words.js",
     "check:allowlist": "node scripts/allowlist-live.js",
