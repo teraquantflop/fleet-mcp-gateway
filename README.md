@@ -58,3 +58,13 @@ Live unpaid integration uses `User-Agent: fleet-mcp-audit/1.0`. Paid settlement 
 ## Listing drafts
 
 `server.json`, the server card, `llms.txt`, and `glama.json` are drafts. Publishing them needs a separate owner approval. The repo stays private until the scrub checklist passes and the owner approves publication.
+
+## Data sources
+
+- Electricity grid data: Source: U.S. Energy Information Administration. EIA data are public domain; the upstream services use the EIA Open Data API and EIA-930 feeds.
+- Weather forecasts: U.S. National Weather Service and NOAA Global Forecast System (public domain). NOAA NCEI also provides historical weather observations.
+- Surface weather observations (ASOS): Iowa Environmental Mesonet, Iowa State University, with thanks, and the U.S. National Weather Service.
+- Nuclear reactor status: U.S. Nuclear Regulatory Commission.
+- GPU compute prices: public GPU rental price aggregator feeds.
+- Option pricing and implied volatility: calculated from inputs supplied by the caller.
+- The gateway proxies the upstream fleet services, which compute derived results. Data and derived results are provided as is.

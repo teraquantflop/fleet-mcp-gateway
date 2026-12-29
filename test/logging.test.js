@@ -61,3 +61,25 @@ test("logs omit payment payloads and raw arguments", async () => {
   assert.equal(joined.includes('"spot":100'), false);
   assert.match(joined, /"argsHash"/);
 });
+
+test("Grok user-agent and clientInfo name are classified as host", () => {
+  assert.equal(classifyClient({ userAgent: "GrokBot/1.0" }), "host");
+  assert.equal(classifyClient({ userAgent: "grok-bot/1.0" }), "host");
+  assert.equal(classifyClient({ clientName: "Grok" }), "host");
+  assert.equal(
+    classifyClient({ clientName: "Grok", userAgent: "crawler/1.0" }),
+    "host",
+  );
+  assert.equal(classifyClient({ userAgent: "generic-bot/1.0" }), "crawler");
+  assert.equal(
+    classifyClient({ clientName: "Grok", userAgent: "fleet-mcp-audit/1.0" }),
+    "own",
+  );
+});
+
+test("additional client hosts are classified as host", () => {
+  for (const name of ["grok", "xai", "windsurf", "zed", "cline", "gemini"]) {
+    assert.equal(classifyClient({ clientName: name }), "host", name);
+    assert.equal(classifyClient({ userAgent: name.toUpperCase() + "/1.0" }), "host", name);
+  }
+});

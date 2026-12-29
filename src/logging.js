@@ -11,6 +11,12 @@ const HOST_NAMES = [
   "mcp inspector",
   "mcp-inspector",
   "inspector",
+  "grok",
+  "xai",
+  "windsurf",
+  "zed",
+  "cline",
+  "gemini",
 ];
 const SDK_NAMES = ["mcp", "mcp-client", "node", "python-httpx", "python", "httpx"];
 const CRAWLER_TERMS = [
