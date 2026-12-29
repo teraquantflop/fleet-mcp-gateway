@@ -1,0 +1,13 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.teraquantflop/fleet-mcp-gateway",
+  "title": "Fleet MCP Gateway",
+  "description": "Free PJM load and weather starters plus paid x402 tools for load, GPU, and options.",
+  "version": "0.1.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://fleet-mcp-gateway.example.invalid/mcp"
+    }
+  ]
+}

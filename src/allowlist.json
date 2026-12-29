@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "note": "Deny-by-default tool-to-upstream allowlist. Generated from public x402 discovery plus the free route list. Any change needs an explicit owner reference in the PR.",
+  "services": {
+    "pjm-nowcast": {
+      "host": "pjm-nowcast-production.up.railway.app",
+      "origin": "https://pjm-nowcast-production.up.railway.app",
+      "discovery": "https://pjm-nowcast-production.up.railway.app/.well-known/x402"
+    },
+    "pjm-weather": {
+      "host": "pjm-weather-production.up.railway.app",
+      "origin": "https://pjm-weather-production.up.railway.app",
+      "discovery": "https://pjm-weather-production.up.railway.app/.well-known/x402"
+    },
+    "ai-compute": {
+      "host": "ai-compute-production.up.railway.app",
+      "origin": "https://ai-compute-production.up.railway.app",
+      "discovery": "https://ai-compute-production.up.railway.app/.well-known/x402"
+    },
+    "derivatives-pricer": {
+      "host": "derivatives-pricer-production.up.railway.app",
+      "origin": "https://derivatives-pricer-production.up.railway.app",
+      "discovery": "https://derivatives-pricer-production.up.railway.app/.well-known/x402"
+    }
+  },
+  "tools": [
+    {
+      "name": "pjm_load_regime",
+      "service": "pjm-nowcast",
+      "method": "GET",
+      "path": "/v1/load/summary",
+      "paid": false,
+      "priceUsd": null
+    },
+    {
+      "name": "pjm_weather_now",
+      "service": "pjm-weather",
+      "method": "GET",
+      "path": "/v1/weather/now",
+      "paid": false,
+      "priceUsd": null
+    },
+    {
+      "name": "pjm_weather_load_sensitivity",
+      "service": "pjm-nowcast",
+      "method": "GET",
+      "path": "/v1/nowcast/weather-summary",
+      "paid": false,
+      "priceUsd": null
+    },
+    {
+      "name": "fleet_catalog",
+      "native": true,
+      "paid": false,
+      "priceUsd": null
+    },
+    {
+      "name": "pjm_load_surprise",
+      "service": "pjm-nowcast",
+      "method": "POST",
+      "path": "/v1/load/surprise",
+      "paid": true,
+      "priceUsd": "0.02"
+    },
+    {
+      "name": "pjm_load_weather_fit",
+      "service": "pjm-nowcast",
+      "method": "POST",
+      "path": "/v1/load/weather-fit",
+      "paid": true,
+      "priceUsd": "0.10"
+    },
+    {
+      "name": "pjm_load_outlook_card",
+      "service": "pjm-nowcast",
+      "method": "POST",
+      "path": "/v1/load/outlook-card",
+      "paid": true,
+      "priceUsd": "0.25"
+    },
+    {
+      "name": "pjm_weather_hourly",
+      "service": "pjm-weather",
+      "method": "POST",
+      "path": "/v1/weather/hourly",
+      "paid": true,
+      "priceUsd": "0.05"
+    },
+    {
+      "name": "gpu_rental_spot",
+      "service": "ai-compute",
+      "method": "GET",
+      "path": "/v1/compute/spot",
+      "paid": true,
+      "priceUsd": "0.01"
+    },
+    {
+      "name": "option_price",
+      "service": "derivatives-pricer",
+      "method": "POST",
+      "path": "/v1/option/price",
+      "paid": true,
+      "priceUsd": "0.01"
+    },
+    {
+      "name": "option_implied_vol",
+      "service": "derivatives-pricer",
+      "method": "POST",
+      "path": "/v1/option/implied-vol",
+      "paid": true,
+      "priceUsd": "0.03"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Unit tests
+        run: npm test
+      - name: Banned-word guard
+        run: npm run check:banned
+      - name: Secret scan
+        run: npm run check:secrets
+      - name: Commit identity
+        run: npm run check:identity
+      - name: Allowlist live discovery
+        run: npm run check:allowlist
