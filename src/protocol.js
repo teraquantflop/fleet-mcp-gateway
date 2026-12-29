@@ -363,6 +363,10 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
       tool: name,
       resultClass: "error",
       upstream: route.service,
+      upstreamError: err.upstreamError || err.message,
+      upstreamErrorClass: err.upstreamErrorClass || err.code || err.name || "error",
+      upstreamAttempts: err.upstreamAttempts,
+      upstreamLatencyMs: err.upstreamLatencyMs,
     };
   }
 
@@ -389,6 +393,10 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
         resultClass: "error",
         upstream: route.service,
         upstreamStatus: upstream.status,
+        upstreamError: upstream.errorText || `HTTP ${upstream.status}`,
+        upstreamErrorClass: upstream.errorClass || `HTTP_${upstream.status}`,
+        upstreamAttempts: upstream.attempts,
+        upstreamLatencyMs: upstream.latencyMs,
         priceUsd: route.priceUsd,
       };
     }
@@ -400,6 +408,8 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
       resultClass: "payment_required",
       upstream: route.service,
       upstreamStatus: upstream.status,
+      upstreamAttempts: upstream.attempts,
+      upstreamLatencyMs: upstream.latencyMs,
       priceUsd: route.priceUsd,
     };
   }
@@ -422,6 +432,10 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
       resultClass: "error",
       upstream: route.service,
       upstreamStatus: upstream.status,
+      upstreamError: upstream.errorText || "HTTP 402",
+      upstreamErrorClass: upstream.errorClass || "HTTP_402",
+      upstreamAttempts: upstream.attempts,
+      upstreamLatencyMs: upstream.latencyMs,
       priceUsd: route.priceUsd,
     };
   }
@@ -449,6 +463,10 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
       resultClass: "error",
       upstream: route.service,
       upstreamStatus: upstream.status,
+      upstreamError: upstream.errorText || `HTTP ${upstream.status}`,
+      upstreamErrorClass: upstream.errorClass || `HTTP_${upstream.status}`,
+      upstreamAttempts: upstream.attempts,
+      upstreamLatencyMs: upstream.latencyMs,
       priceUsd: route.priceUsd,
     };
   }
@@ -473,6 +491,8 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
     resultClass: route.paid ? "paid_ok" : "free_ok",
     upstream: route.service,
     upstreamStatus: upstream.status,
+    upstreamAttempts: upstream.attempts,
+    upstreamLatencyMs: upstream.latencyMs,
     priceUsd: route.priceUsd,
     payerAddress,
   };

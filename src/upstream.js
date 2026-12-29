@@ -4,9 +4,13 @@ import {
   CIRCUIT_OPEN_MS,
   FREE_CACHE_TTL_MS,
   GATEWAY_VERSION,
-  UPSTREAM_TIMEOUT_MS,
+  UPSTREAM_RETRY_BACKOFF_CAP_MS,
   loadAllowlist,
+  upstreamAttemptTimeoutMs,
   upstreamEnabled,
+  upstreamRetryBackoffMs,
+  upstreamRetryCapMs,
+  upstreamTimeoutMs,
 } from "./config.js";
 
 const allowlist = loadAllowlist();
@@ -17,6 +21,25 @@ const TOOL_ROUTE = new Map(
 const freeCache = new Map();
 const challengeCache = new Map();
 const circuits = new Map();
+
+const RETRYABLE_STATUS = new Set([408, 429, 502, 503, 504]);
+const RETRYABLE_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ECONNABORTED",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EPIPE",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_SOCKET",
+  "UND_ERR_CONNECT",
+  "ABORT_ERR",
+]);
 
 export function resetUpstreamState() {
   freeCache.clear();
@@ -95,6 +118,150 @@ function headerValue(headers, name) {
   return undefined;
 }
 
+function errorChain(err) {
+  const chain = [];
+  const seen = new Set();
+  let current = err;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    chain.push(current);
+    current = current.cause;
+  }
+  return chain;
+}
+
+export function classifyUpstreamError(err) {
+  if (!err) {
+    return { errorClass: "unknown", errorText: "unknown upstream error" };
+  }
+  const chain = errorChain(err);
+  const abort = chain.find(
+    (item) =>
+      item?.name === "AbortError" ||
+      item?.code === "ABORT_ERR" ||
+      /aborted/i.test(String(item?.message || "")),
+  );
+  if (abort) {
+    return {
+      errorClass: "abort",
+      errorText: String(abort.message || err.message || "This operation was aborted"),
+    };
+  }
+  for (const item of chain) {
+    if (item?.code && RETRYABLE_CODES.has(String(item.code))) {
+      return {
+        errorClass: String(item.code),
+        errorText: String(item.message || err.message || item.code),
+      };
+    }
+  }
+  for (const item of chain) {
+    if (item?.code) {
+      return {
+        errorClass: String(item.code),
+        errorText: String(item.message || err.message || item.code),
+      };
+    }
+  }
+  const leaf = chain[chain.length - 1] || err;
+  return {
+    errorClass: String(leaf.name || err.name || "error"),
+    errorText: String(leaf.message || err.message || "upstream error"),
+  };
+}
+
+export function canRetryUpstream(route, paymentHeader) {
+  if (paymentHeader) return false;
+  if (!route || route.paid) return false;
+  return route.method === "GET";
+}
+
+function isRetryableThrow(err) {
+  if (!err) return false;
+  if (["ALLOWLIST", "DESK_GUARD", "UPSTREAM_DISABLED", "CIRCUIT_OPEN"].includes(err.code)) {
+    return false;
+  }
+  const classified = classifyUpstreamError(err);
+  if (classified.errorClass === "abort") return true;
+  if (RETRYABLE_CODES.has(classified.errorClass)) return true;
+  const chain = errorChain(err);
+  return chain.some(
+    (item) =>
+      item?.name === "TypeError" && /fetch failed|network|connect/i.test(String(item.message || "")),
+  );
+}
+
+function parseRetryAfterMs(value) {
+  if (value === undefined || value === null || value === "") return null;
+  const raw = String(value).trim();
+  if (/^\d+(\.\d+)?$/.test(raw)) {
+    return Math.max(0, Math.ceil(Number(raw) * 1000));
+  }
+  const when = Date.parse(raw);
+  if (Number.isNaN(when)) return null;
+  return Math.max(0, when - Date.now());
+}
+
+function backoffDelayMs(attempt) {
+  const base = Math.min(
+    UPSTREAM_RETRY_BACKOFF_CAP_MS,
+    upstreamRetryBackoffMs() * 2 ** Math.max(0, attempt - 1),
+  );
+  const jitter = Math.floor(Math.random() * Math.max(1, Math.floor(base / 2)));
+  return base + jitter;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function noteCircuitFailure(circuit) {
+  circuit.failures += 1;
+  if (circuit.failures >= CIRCUIT_FAILURES) {
+    circuit.openUntil = Date.now() + CIRCUIT_OPEN_MS;
+  }
+}
+
+async function fetchOnce({ url, route, headers, body, fetchImpl, timeoutMs }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetchImpl(url, {
+      method: route.method,
+      headers,
+      body,
+      signal: controller.signal,
+      redirect: "error",
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readResult(response) {
+  const text = await response.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = { raw: text };
+  }
+  const status = response.status;
+  return {
+    status,
+    json,
+    text,
+    paymentRequired: headerValue(response.headers, "payment-required"),
+    paymentResponse:
+      headerValue(response.headers, "payment-response") ||
+      headerValue(response.headers, "x-payment-response"),
+    retryAfter: headerValue(response.headers, "retry-after"),
+    cached: false,
+    errorClass: status >= 400 ? `HTTP_${status}` : undefined,
+    errorText: status >= 400 ? `HTTP ${status}` : undefined,
+  };
+}
+
 export async function callUpstream({
   route,
   args,
@@ -140,62 +307,92 @@ export async function callUpstream({
     headers["PAYMENT-SIGNATURE"] = paymentHeader;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-  let response;
-  try {
-    response = await fetchImpl(url, {
-      method: route.method,
-      headers,
-      body,
-      signal: controller.signal,
-      redirect: "error",
-    });
-  } catch (err) {
-    circuit.failures += 1;
-    if (circuit.failures >= CIRCUIT_FAILURES) {
-      circuit.openUntil = Date.now() + CIRCUIT_OPEN_MS;
+  const retryable = canRetryUpstream(route, paymentHeader);
+  const capMs = retryable ? upstreamRetryCapMs() : upstreamTimeoutMs();
+  const attemptTimeoutMs = retryable ? upstreamAttemptTimeoutMs() : upstreamTimeoutMs();
+  const started = Date.now();
+  let attempts = 0;
+  let lastError = null;
+  let lastResult = null;
+
+  while (true) {
+    const remaining = capMs - (Date.now() - started);
+    if (remaining <= 0) break;
+    attempts += 1;
+    const timeoutMs = Math.max(1, Math.min(attemptTimeoutMs, remaining));
+    try {
+      const response = await fetchOnce({
+        url,
+        route,
+        headers,
+        body,
+        fetchImpl,
+        timeoutMs,
+      });
+      lastResult = await readResult(response);
+      lastError = null;
+    } catch (err) {
+      lastError = err;
+      lastResult = null;
     }
+
+    if (lastResult?.status === 402) break;
+    if (!retryable) break;
+    if (lastError && !isRetryableThrow(lastError)) break;
+    if (lastResult && !RETRYABLE_STATUS.has(lastResult.status)) break;
+
+    const elapsed = Date.now() - started;
+    const remainingAfter = capMs - elapsed;
+    if (remainingAfter <= 0) break;
+
+    let delay = backoffDelayMs(attempts);
+    if (lastResult?.status === 429) {
+      const retryAfterMs = parseRetryAfterMs(lastResult.retryAfter);
+      if (retryAfterMs !== null) delay = retryAfterMs;
+    }
+    if (delay >= remainingAfter) break;
+    await sleep(delay);
+  }
+
+  const latencyMs = Date.now() - started;
+
+  if (lastError) {
+    noteCircuitFailure(circuit);
+    const classified = classifyUpstreamError(lastError);
+    lastError.upstreamError = classified.errorText;
+    lastError.upstreamErrorClass = classified.errorClass;
+    lastError.upstreamAttempts = attempts;
+    lastError.upstreamLatencyMs = latencyMs;
+    throw lastError;
+  }
+
+  if (!lastResult) {
+    const err = new Error("upstream retry cap exceeded");
+    err.code = "UPSTREAM_RETRY_CAP";
+    err.upstreamError = err.message;
+    err.upstreamErrorClass = "retry_cap";
+    err.upstreamAttempts = attempts;
+    err.upstreamLatencyMs = latencyMs;
+    noteCircuitFailure(circuit);
     throw err;
-  } finally {
-    clearTimeout(timer);
   }
 
-  const text = await response.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = { raw: text };
-  }
+  lastResult.attempts = attempts;
+  lastResult.latencyMs = latencyMs;
 
-  const result = {
-    status: response.status,
-    json,
-    text,
-    paymentRequired: headerValue(response.headers, "payment-required"),
-    paymentResponse:
-      headerValue(response.headers, "payment-response") ||
-      headerValue(response.headers, "x-payment-response"),
-    cached: false,
-  };
-
-  if (response.status >= 500) {
-    circuit.failures += 1;
-    if (circuit.failures >= CIRCUIT_FAILURES) {
-      circuit.openUntil = Date.now() + CIRCUIT_OPEN_MS;
-    }
+  if (lastResult.status >= 500) {
+    noteCircuitFailure(circuit);
   } else {
     circuit.failures = 0;
   }
 
-  if (cache && !paymentHeader && !route.paid && response.status === 200) {
-    cacheSet(freeCache, cacheKey, result, FREE_CACHE_TTL_MS);
+  if (cache && !paymentHeader && !route.paid && lastResult.status === 200) {
+    cacheSet(freeCache, cacheKey, lastResult, FREE_CACHE_TTL_MS);
   }
-  if (cache && !paymentHeader && route.paid && response.status === 402) {
-    cacheSet(challengeCache, route.name, result, CHALLENGE_CACHE_TTL_MS);
+  if (cache && !paymentHeader && route.paid && lastResult.status === 402) {
+    cacheSet(challengeCache, route.name, lastResult, CHALLENGE_CACHE_TTL_MS);
   }
-  return result;
+  return lastResult;
 }
 
 export function allowedHosts() {

@@ -93,6 +93,11 @@ const REDACT_KEYS = [
   "authorization",
   "PAYMENT-SIGNATURE",
   "PAYMENT-REQUIRED",
+  "PAYMENT-RESPONSE",
+  "paymentHeader",
+  "wallet",
+  "privateKey",
+  "secret",
 ];
 
 export function logRequest(fields) {
