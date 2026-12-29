@@ -5,9 +5,9 @@ import { assertSafePath, buildUpstreamUrl, routeForTool } from "../src/upstream.
 import { serverCard, serverJson, llmsTxt } from "../src/docs.js";
 import { listTools } from "../src/tools.js";
 
-test("allowlist has 11 tools and no desk paths", () => {
+test("allowlist has 13 tools and no desk paths", () => {
   const allowlist = JSON.parse(readFileSync(new URL("../src/allowlist.json", import.meta.url)));
-  assert.equal(allowlist.tools.length, 11);
+  assert.equal(allowlist.tools.length, 13);
   for (const tool of allowlist.tools) {
     if (tool.native) continue;
     assert.equal(tool.path.toLowerCase().includes("desk"), false);

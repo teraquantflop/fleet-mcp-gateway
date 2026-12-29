@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resetCatalogCache } from "./catalog.js";
 import {
   GATEWAY_NAME,
   GATEWAY_VERSION,
@@ -8,6 +9,14 @@ import {
   allowedOrigins,
 } from "./config.js";
 import { llmsTxt, serverCard, serverJson } from "./docs.js";
+import { docsHtml, robotsTxt, sitemapXml } from "./public-docs.js";
+import {
+  fulfillGatewayPaid,
+  parseGatewayPaidArgs,
+  paymentRequiredHeader,
+} from "./gateway-paid.js";
+import { GATEWAY_PAID_HTTP_PATH } from "./config.js";
+import { x402Discovery, x402Resources } from "./x402-discovery.js";
 import {
   classifyClient,
   clientIp,
@@ -23,11 +32,14 @@ import { handleRpc, readClientInfo, requestVersion } from "./protocol.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const iconPng = readFileSync(join(here, "..", "public", "icon.png"));
+const installMd = readFileSync(join(here, "..", "install.md"), "utf8");
+const skillMd = readFileSync(join(here, "..", "SKILL.md"), "utf8");
 
 const hits = new Map();
 
 export function resetRateLimit() {
   hits.clear();
+  resetCatalogCache();
 }
 
 function originAllowed(origin) {
@@ -112,6 +124,22 @@ export function createHandler({ fetchImpl } = {}) {
     };
 
     try {
+      if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/docs")) {
+        send(res, 200, docsHtml(), { "Content-Type": "text/html; charset=utf-8" });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/install") {
+        send(res, 200, installMd, { "Content-Type": "text/markdown; charset=utf-8" });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/robots.txt") {
+        send(res, 200, robotsTxt(), { "Content-Type": "text/plain; charset=utf-8" });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/sitemap.xml") {
+        send(res, 200, sitemapXml(), { "Content-Type": "application/xml; charset=utf-8" });
+        return;
+      }
       if (req.method === "GET" && url.pathname === "/health") {
         send(res, 200, { ok: true, service: GATEWAY_NAME, version: GATEWAY_VERSION });
         logRequest({ ...logBase, method: "GET /health", result: "ok", latencyMs: Date.now() - started });
@@ -131,6 +159,63 @@ export function createHandler({ fetchImpl } = {}) {
       }
       if (req.method === "GET" && url.pathname === "/icon.png") {
         send(res, 200, iconPng, { "Content-Type": "image/png" });
+        return;
+      }
+      if (req.method === "GET" && (url.pathname === "/install.md" || url.pathname === "/SKILL.md")) {
+        send(res, 200, url.pathname === "/install.md" ? installMd : skillMd, {
+          "Content-Type": "text/markdown; charset=utf-8",
+        });
+        return;
+      }
+      if (
+        req.method === "GET" &&
+        (url.pathname === "/.well-known/x402" || url.pathname === "/.well-known/x402.json")
+      ) {
+        send(res, 200, x402Discovery());
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/.well-known/x402-resources") {
+        send(res, 200, x402Resources());
+        return;
+      }
+      if (url.pathname === GATEWAY_PAID_HTTP_PATH && (req.method === "GET" || req.method === "HEAD")) {
+        const args = parseGatewayPaidArgs(Object.fromEntries(url.searchParams.entries()));
+        const payment =
+          req.headers["payment-signature"] ||
+          req.headers["x-payment"] ||
+          req.headers["x-payment-signature"] ||
+          null;
+        const outcome = await fulfillGatewayPaid({
+          args,
+          payment,
+          fetchImpl,
+          client: { clientName: "http", clientClass: "sdk" },
+        });
+        if (outcome.status === 402) {
+          send(
+            res,
+            402,
+            {
+              error: "payment_required",
+              message: "Decode the PAYMENT-REQUIRED header for x402 exact USDC terms.",
+              x402Version: 2,
+            },
+            { "PAYMENT-REQUIRED": paymentRequiredHeader(outcome.challenge) },
+          );
+          return;
+        }
+        if (!outcome.ok) {
+          send(res, outcome.status || 502, { error: outcome.error || "request_failed" });
+          return;
+        }
+        const headers = {};
+        if (outcome.settlement) {
+          headers["PAYMENT-RESPONSE"] = Buffer.from(
+            JSON.stringify(outcome.settlement),
+            "utf8",
+          ).toString("base64");
+        }
+        send(res, 200, outcome.body, headers);
         return;
       }
       if (url.pathname === "/mcp" && req.method === "GET") {
@@ -173,6 +258,7 @@ export function createHandler({ fetchImpl } = {}) {
       const clientClass = classifyClient({
         clientName: clientInfo?.name,
         userAgent,
+        origin: req.headers.origin,
       });
       const fingerprint = fingerprintOf({
         ipHash,

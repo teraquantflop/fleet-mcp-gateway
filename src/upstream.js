@@ -77,6 +77,18 @@ export function buildUpstreamUrl(route, args = {}) {
     if (args.gpu) url.searchParams.set("gpu", String(args.gpu));
     if (args.pricing) url.searchParams.set("pricing", String(args.pricing));
   }
+  if (route.method === "GET" && route.name === "gpu_price_history") {
+    if (args.gpu) url.searchParams.set("gpu", String(args.gpu));
+    if (args.tenor) url.searchParams.set("tenor", String(args.tenor));
+    if (args.from) url.searchParams.set("from", String(args.from));
+    if (args.to) url.searchParams.set("to", String(args.to));
+  }
+  if (route.method === "GET" && route.name === "pjm_load_hourly_history") {
+    const days = args.start ? null : args.days || 7;
+    if (days) url.searchParams.set("days", String(days));
+    if (args.start) url.searchParams.set("start", String(args.start));
+    if (args.end) url.searchParams.set("end", String(args.end));
+  }
   return url;
 }
 

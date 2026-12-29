@@ -10,6 +10,8 @@ import {
   paidEnabled,
 } from "./config.js";
 import { fleetCatalog } from "./docs.js";
+import { fulfillGatewayPaid } from "./gateway-paid.js";
+import { withGpuHistorySummary } from "./history.js";
 import {
   decodePaymentRequired,
   decodeSettlement,
@@ -17,6 +19,7 @@ import {
   payerFromSettlement,
   paymentRequiredResult,
 } from "./payment.js";
+import { getPrompt, listPrompts } from "./prompts.js";
 import { withRegimeState } from "./regime.js";
 import { TOOL_BY_NAME, listTools } from "./tools.js";
 import { callUpstream, routeForTool } from "./upstream.js";
@@ -200,10 +203,10 @@ export async function handleRpc({ req, message, fetchImpl }) {
     const negotiated = negotiateInitialize(message?.params?.protocolVersion);
     const result = {
       protocolVersion: negotiated,
-      capabilities: { tools: {} },
+      capabilities: { tools: {}, prompts: {} },
       serverInfo: { name: GATEWAY_NAME, version: GATEWAY_VERSION },
       instructions:
-        "Free starter tools answer simple questions. Paid tools return live x402 terms until payment is supplied in _meta.",
+        'Call fleet_catalog to list tools and prices. Free: pjm_load_regime, pjm_weather_now, pjm_weather_load_sensitivity, fleet_catalog. Paid tools return live x402 terms until payment is supplied in _meta["x402/payment"].',
     };
     return {
       status: 200,
@@ -216,7 +219,7 @@ export async function handleRpc({ req, message, fetchImpl }) {
     const result = withModern(
       {
         supportedVersions: SUPPORTED_VERSIONS,
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, prompts: {} },
         _meta: {
           "io.modelcontextprotocol/serverInfo": {
             name: GATEWAY_NAME,
@@ -224,7 +227,7 @@ export async function handleRpc({ req, message, fetchImpl }) {
           },
         },
         instructions:
-          "Use fleet_catalog first. Free tools need no payment. Paid tools return x402 terms inline.",
+          'Call fleet_catalog to list tools and prices. Free: pjm_load_regime, pjm_weather_now, pjm_weather_load_sensitivity, fleet_catalog. Paid tools return live x402 terms until payment is supplied in _meta["x402/payment"].',
       },
       true,
       true,
@@ -247,6 +250,28 @@ export async function handleRpc({ req, message, fetchImpl }) {
     return {
       status: 200,
       body: rpcResult(id, withModern({ tools }, modern, true)),
+    };
+  }
+
+  if (method === "prompts/list") {
+    return {
+      status: 200,
+      body: rpcResult(id, withModern({ prompts: listPrompts() }, modern, true)),
+    };
+  }
+
+  if (method === "prompts/get") {
+    const name = message?.params?.name;
+    const prompt = getPrompt(name, message?.params?.arguments || {});
+    if (!prompt) {
+      return {
+        status: 200,
+        body: rpcError(id, { code: -32602, message: `Unknown prompt: ${name}` }),
+      };
+    }
+    return {
+      status: 200,
+      body: rpcResult(id, withModern(prompt, modern)),
     };
   }
 
@@ -303,7 +328,7 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
   }
 
   if (name === "fleet_catalog") {
-    const body = fleetCatalog();
+    const body = await fleetCatalog({ fetchImpl });
     return {
       status: 200,
       body: rpcResult(id, withModern(jsonContent(body), modern)),
@@ -337,6 +362,20 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
   }
 
   const client = req.clientContext || {};
+
+  if (route.gatewayPaid) {
+    return handleGatewayPaid({
+      id,
+      name,
+      args,
+      payment,
+      route,
+      modern,
+      fetchImpl,
+      client,
+    });
+  }
+
   let upstream;
   try {
     upstream = await callUpstream({
@@ -473,6 +512,7 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
 
   let body = upstream.json;
   if (name === "pjm_load_regime") body = withRegimeState(body);
+  if (name === "gpu_price_history") body = withGpuHistorySummary(body, args.maxPoints);
 
   const result = withModern(jsonContent(body), modern);
   let payerAddress;
@@ -495,5 +535,67 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
     upstreamLatencyMs: upstream.latencyMs,
     priceUsd: route.priceUsd,
     payerAddress,
+  };
+}
+
+async function handleGatewayPaid({
+  id,
+  name,
+  args,
+  payment,
+  route,
+  modern,
+  fetchImpl,
+  client,
+}) {
+  const outcome = await fulfillGatewayPaid({ args, payment, fetchImpl, client });
+  if (outcome.status === 402) {
+    return {
+      status: 200,
+      body: rpcResult(
+        id,
+        paymentRequiredResult(outcome.challenge, name, route.priceUsd, modern),
+      ),
+      tool: name,
+      resultClass: outcome.resultClass || "payment_required",
+      priceUsd: route.priceUsd,
+      upstreamError: outcome.reason,
+      upstreamErrorClass: outcome.reason,
+    };
+  }
+  if (!outcome.ok) {
+    return {
+      status: 200,
+      body: rpcResult(
+        id,
+        withModern(
+          {
+            isError: true,
+            content: [{ type: "text", text: outcome.error || "Gateway paid call failed" }],
+            structuredContent: outcome.body,
+          },
+          modern,
+        ),
+      ),
+      tool: name,
+      resultClass: "error",
+      priceUsd: route.priceUsd,
+    };
+  }
+  const result = withModern(jsonContent(outcome.body), modern);
+  if (outcome.settlement) {
+    result._meta = { ...(result._meta || {}), "x402/payment-response": outcome.settlement };
+  }
+  return {
+    status: 200,
+    body: rpcResult(id, result),
+    tool: name,
+    resultClass: "paid_ok",
+    upstream: route.service,
+    upstreamStatus: outcome.upstream?.status,
+    upstreamAttempts: outcome.upstream?.attempts,
+    upstreamLatencyMs: outcome.upstream?.latencyMs,
+    priceUsd: route.priceUsd,
+    payerAddress: outcome.payer,
   };
 }

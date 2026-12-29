@@ -74,7 +74,7 @@ try {
   const listedJson = JSON.parse(listedText);
   const tools = listedJson.result.tools;
   const toolsOk =
-    tools.length === 11 &&
+    tools.length === 13 &&
     tools.every((t) => t.title && t.annotations?.readOnlyHint && t.description.includes("Example:"));
   record("G2 tools/list", toolsOk, `${tools.length} tools, ${listedText.length} bytes`);
 
@@ -110,6 +110,8 @@ try {
       { zone: "RTO", start: "2026-12-28T00:00:00", end: "2026-12-28T06:00:00" },
     ],
     ["gpu_rental_spot", { gpu: "H100-SXM" }],
+    ["gpu_price_history", { gpu: "H100-SXM" }],
+    ["pjm_load_hourly_history", { group: "total", days: 7 }],
     [
       "option_price",
       {

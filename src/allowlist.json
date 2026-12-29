@@ -109,6 +109,35 @@
       "path": "/v1/option/implied-vol",
       "paid": true,
       "priceUsd": "0.03"
+    },
+    {
+      "name": "gpu_price_history",
+      "service": "ai-compute",
+      "method": "GET",
+      "path": "/v1/compute/history",
+      "paid": true,
+      "priceUsd": "0.02"
+    },
+    {
+      "name": "pjm_load_hourly_history",
+      "service": "pjm-nowcast",
+      "method": "GET",
+      "path": "/v1/load/subregion-demand",
+      "paid": true,
+      "priceUsd": "0.02",
+      "gatewayPaid": true
     }
+  ],
+  "catalogReads": [
+    { "service": "pjm-nowcast", "method": "GET", "path": "/v1/demo/sample" },
+    { "service": "pjm-nowcast", "method": "GET", "path": "/v1/load/summary" },
+    { "service": "pjm-nowcast", "method": "GET", "path": "/health" },
+    { "service": "pjm-weather", "method": "GET", "path": "/v1/demo/sample" },
+    { "service": "pjm-weather", "method": "GET", "path": "/v1/weather/now" },
+    { "service": "ai-compute", "method": "GET", "path": "/v1/demo/sample" },
+    { "service": "ai-compute", "method": "GET", "path": "/examples/history" },
+    { "service": "ai-compute", "method": "GET", "path": "/health" },
+    { "service": "derivatives-pricer", "method": "GET", "path": "/v1/demo/option-price" },
+    { "service": "derivatives-pricer", "method": "GET", "path": "/health" }
   ]
 }
