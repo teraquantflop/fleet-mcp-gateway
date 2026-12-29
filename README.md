@@ -16,6 +16,14 @@ npm start
 
 `POST /mcp` speaks Streamable HTTP with JSON responses. `GET /mcp` returns 405.
 
+## Local / stdio
+
+```bash
+npm run start:stdio
+```
+
+The process speaks MCP JSON-RPC over stdin/stdout (newline-delimited). Glama-style directory checks run that entry through `mcp-proxy -- <cmd>`. Request logs go to stderr so stdout stays JSON-RPC only.
+
 ## Environment
 
 | Variable | Notes |

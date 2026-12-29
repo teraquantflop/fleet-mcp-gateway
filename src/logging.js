@@ -106,6 +106,12 @@ const REDACT_KEYS = [
   "secret",
 ];
 
+let logStream = process.stdout;
+
+export function setLogStream(stream) {
+  logStream = stream || process.stdout;
+}
+
 export function logRequest(fields) {
   if (!loggingEnabled()) return;
   try {
@@ -117,7 +123,7 @@ export function logRequest(fields) {
     for (const key of REDACT_KEYS) {
       if (key in line) delete line[key];
     }
-    process.stdout.write(`${JSON.stringify(line)}\n`);
+    logStream.write(`${JSON.stringify(line)}\n`);
   } catch {
     // Logging must never fail a request.
   }
