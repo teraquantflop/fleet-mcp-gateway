@@ -1,10 +1,12 @@
 import { createServer } from "node:http";
 import { createHandler, resetRateLimit } from "../src/app.js";
 import { resetUpstreamState } from "../src/upstream.js";
+import { resetSettleState } from "../src/settle.js";
 
 export async function withServer(fn, { fetchImpl } = {}) {
   resetRateLimit();
   resetUpstreamState();
+  resetSettleState();
   const server = createServer(createHandler({ fetchImpl }));
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address();

@@ -46,6 +46,15 @@ globalThis.fetch = async (url, init = {}) => {
       { "PAYMENT-REQUIRED": challengeHeader(href) },
     );
   }
+  if (
+    href.includes("/v1/demo/") ||
+    href.includes("/examples/history") ||
+    href.includes("/health") ||
+    href.includes("/v1/weather/now") ||
+    href.includes("/v1/load/summary")
+  ) {
+    return jsonResponse(200, { ok: true, asOf: "2026-12-29T18:00:00Z", as_of_et: "2026-12-29T17:00:00" });
+  }
   if (originalFetch) return originalFetch(url, init);
   throw new Error(`unexpected fetch ${href}`);
 };

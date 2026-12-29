@@ -30,7 +30,6 @@ const CRAWLER_TERMS = [
   "go-http-client",
   "scrapy",
   "registry",
-  "glama",
   "mcp.so",
   "pulsemcp",
   "smithery",
@@ -57,11 +56,20 @@ export function uaFamily(ua) {
   return token || "unknown";
 }
 
-export function classifyClient({ clientName, userAgent }) {
+const GLAMA_TERMS = [
+  "glama",
+  "glama.ai",
+  "try in browser",
+  "try-in-browser",
+];
+
+export function classifyClient({ clientName, userAgent, origin }) {
   const name = String(clientName || "").toLowerCase();
   const ua = String(userAgent || "").toLowerCase();
-  const blob = `${name} ${ua}`;
+  const originText = String(origin || "").toLowerCase();
+  const blob = `${name} ${ua} ${originText}`;
   if (OWN_TERMS.some((t) => blob.includes(t))) return "own";
+  if (GLAMA_TERMS.some((t) => blob.includes(t))) return "glama";
   if (HOST_NAMES.some((t) => name.includes(t) || ua.includes(t))) return "host";
   if (CRAWLER_TERMS.some((t) => blob.includes(t))) return "crawler";
   if (SDK_NAMES.some((t) => name === t || name.startsWith(`${t}/`))) return "sdk";

@@ -77,6 +77,17 @@ test("Grok user-agent and clientInfo name are classified as host", () => {
   );
 });
 
+test("Glama inspector and crawler traffic is classified as glama", () => {
+  assert.equal(classifyClient({ userAgent: "Glama/1.0 (+https://glama.ai/bot)" }), "glama");
+  assert.equal(classifyClient({ clientName: "glama" }), "glama");
+  assert.equal(
+    classifyClient({ userAgent: "Mozilla/5.0", origin: "https://glama.ai" }),
+    "glama",
+  );
+  assert.equal(classifyClient({ clientName: "Glama Inspector" }), "glama");
+  assert.equal(classifyClient({ userAgent: "generic-bot/1.0" }), "crawler");
+});
+
 test("additional client hosts are classified as host", () => {
   for (const name of ["grok", "xai", "windsurf", "zed", "cline", "gemini"]) {
     assert.equal(classifyClient({ clientName: name }), "host", name);

@@ -26,6 +26,14 @@ export function validateAgainstSchema(value, schema, path = "$") {
   if (schema.enum && !schema.enum.includes(value)) {
     errors.push(`${path} must be one of ${schema.enum.join(", ")}`);
   }
+  if (Array.isArray(schema.oneOf) && schema.oneOf.length) {
+    const matched = schema.oneOf.some(
+      (option) => validateAgainstSchema(value, option, path).length === 0,
+    );
+    if (!matched) {
+      errors.push(`${path} does not match an allowed shape`);
+    }
+  }
   if (schema.const !== undefined && value !== schema.const) {
     errors.push(`${path} must equal ${JSON.stringify(schema.const)}`);
   }
@@ -79,6 +87,18 @@ export function validateToolArguments(tool, args) {
     return { ok: false, errors: ["arguments must be an object"] };
   }
   const errors = validateAgainstSchema(value, tool.inputSchema || { type: "object" });
+  if (tool.name === "gpu_price_history") {
+    const hasFrom = typeof value.from === "string" && value.from.length > 0;
+    const hasTo = typeof value.to === "string" && value.to.length > 0;
+    if (hasFrom !== hasTo) {
+      errors.push("$.from and $.to must be sent together");
+    }
+  }
+  if (tool.name === "pjm_load_hourly_history" && value.subregions !== undefined) {
+    if (value.subregions !== "all" && !Array.isArray(value.subregions)) {
+      errors.push('$.subregions must be "all" or an array of EIA-930 codes');
+    }
+  }
   if (tool.name === "option_price" || tool.name === "option_implied_vol") {
     const hasT = value.timeToExpiry !== undefined && value.timeToExpiry !== null;
     const hasExp = typeof value.expiration === "string" && value.expiration.length > 0;

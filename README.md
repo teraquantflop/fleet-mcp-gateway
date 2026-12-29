@@ -1,12 +1,66 @@
 # fleet-mcp-gateway
 
+[![Glama](https://glama.ai/mcp/servers/teraquantflop/fleet-mcp-gateway/badge)](https://glama.ai/mcp/servers/teraquantflop/fleet-mcp-gateway)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.teraquantflop%2Ffleet--mcp--gateway-blue)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.teraquantflop/fleet-mcp-gateway)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/teraquantflop/fleet-mcp-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/teraquantflop/fleet-mcp-gateway/actions/workflows/ci.yml)
+[![x402](https://img.shields.io/badge/x402-pay--per--call-6f42c1)](https://www.x402.org/)
+
 Pro-grade energy-related analytics. One MCP endpoint gives AI agents power nowcasts, load-regime signals, weather, GPU prices and option models, ready to visualize. Free catalog tools, pay-per-call data via x402. Built with Grok Build agents.
 
-Free starter tools answer simple questions. Paid tools wrap existing public x402 routes. The upstream service verifies and settles payment. This repository holds routing, guards, logging, and tests only.
+Free starter tools answer simple questions. Paid tools wrap existing public x402 routes, except `pjm_load_hourly_history`, which is paid at the gateway because the upstream series is free. Existing paid tools still have the upstream verify and settle payment. This repository holds routing, guards, logging, payment for that one gateway-paid tool, and tests.
 
 ## Why this exists
 
 fleet-mcp-gateway puts an analytics toolkit behind a single MCP endpoint so any AI assistant can pull grid, weather, compute and options-related data to turn it into charts, videos, and plain-language answers. Accessible by paying only per call with no subscription or account. Designed, tested and operated with Grok Build agents.
+
+## Connect
+
+Remote Streamable HTTP: `https://fleet-mcp-gateway-production.up.railway.app/mcp`
+
+Agent install notes: [`install.md`](install.md). Which tool answers which question: [`SKILL.md`](SKILL.md). Demo agent (dry by default): `node examples/demo-agent.mjs`. A recorded GIF of the free path is a placeholder for a later recording; this batch does not record one.
+
+### Claude Desktop
+
+```json
+{
+  "mcpServers": {
+    "fleet-mcp-gateway": {
+      "url": "https://fleet-mcp-gateway-production.up.railway.app/mcp"
+    }
+  }
+}
+```
+
+Claude Code: `claude mcp add --transport http fleet-mcp-gateway https://fleet-mcp-gateway-production.up.railway.app/mcp`
+
+### Cursor
+
+```json
+{
+  "mcpServers": {
+    "fleet-mcp-gateway": {
+      "url": "https://fleet-mcp-gateway-production.up.railway.app/mcp"
+    }
+  }
+}
+```
+
+### Grok / xAI
+
+If the host accepts a remote MCP URL, use `https://fleet-mcp-gateway-production.up.railway.app/mcp`.
+
+### Generic Streamable HTTP
+
+`POST /mcp` with JSON-RPC, `Content-Type: application/json`, and `Accept: application/json, text/event-stream`.
+
+### stdio
+
+```bash
+npm run start:stdio
+```
+
+Try free, then pay: call `fleet_catalog`, then a free tool, then an unpaid paid tool to read the x402 terms.
 
 ## Run
 
@@ -32,6 +86,7 @@ The process speaks MCP JSON-RPC over stdin/stdout (newline-delimited). Glama-sty
 | `NODE_ENV` | Set to `production` to require `IP_HASH_SECRET`. |
 | `PORT` | Listen port. Default `8080`. |
 | `PAID_ENABLED` | Set to `0` to disable paid tools. |
+| `GATEWAY_SETTLE_ENABLED` | Set to `0` to keep gateway-paid challenges but refuse settlement and never serve that tool's data. Default on. |
 | `TOOLS_ENABLED` | Optional comma-separated tool allow list. |
 | `UPSTREAM_*_ENABLED` | Per-upstream kill switches. |
 | `GATEWAY_PUBLIC_ORIGIN` | Public origin used for listing drafts after a domain exists. |
@@ -46,19 +101,21 @@ Do not commit `IP_HASH_SECRET` or any other secret.
 
 ## Tools
 
-Four free tools and seven paid tools. See `llms.txt` and `GET /.well-known/mcp/server-card.json`.
+Four free tools and nine paid tools. See `llms.txt` and `GET /.well-known/mcp/server-card.json`.
 
 | Name | Access | Cost | Purpose | Key parameters |
 |---|---|---|---|---|
 | `pjm_load_regime` | free | free | PJM RTO load versus the day-ahead forecast, delayed about 3 hours | none |
 | `pjm_weather_now` | free | free | Current load-weighted temperature, HDD, and CDD for six PJM zones | none |
 | `pjm_weather_load_sensitivity` | free | free | Load slope versus temperature and the latest residual; not an expected load level | none |
-| `fleet_catalog` | free | free | Tool list, free versus paid, listed cost, sample calls | none |
+| `fleet_catalog` | free | free | Tool list, prices, zones, GPUs, samples, freshness | none |
 | `pjm_load_surprise` | paid | $0.02 | Newest PJM RTO load hour and surprise in sigma | optional `note` |
+| `pjm_load_hourly_history` | paid | $0.02 | Hourly PJM demand by EIA-930 subregion | `subregions`, `group`, `days`, `start`, `end`, `interval`, `maxPoints` |
 | `pjm_load_weather_fit` | paid | $0.10 | Expected PJM load in MW with a 90% residual band | optional `note` |
 | `pjm_load_outlook_card` | paid | $0.25 | Surprise tails, outages, fuel-mix stress, and STEO together | optional `note` |
 | `pjm_weather_hourly` | paid | $0.05 | Hourly temperature, HDD, and CDD for one PJM zone | `zone`, `start`, `end` |
 | `gpu_rental_spot` | paid | $0.01 | Current GPU rental mark in USD per GPU-hour | optional `gpu`, `pricing` |
+| `gpu_price_history` | paid | $0.02 | Hourly GPU rental mark history for one GPU | `gpu`, optional `tenor`, `from`, `to`, `maxPoints` |
 | `option_price` | paid | $0.01 | Option fair value and Greeks when volatility is known | `spot`, `strike`, `rate`, `volatility`, `optionType` |
 | `option_implied_vol` | paid | $0.03 | Implied volatility from one market premium | `underlying`, `strike`, `rate`, `optionType`, `premium` |
 
@@ -70,10 +127,11 @@ An unpaid paid-tool call returns HTTP 200 with `isError` true and live x402 acce
 
 ## Which tool answers which question
 
-- Load versus the day-ahead forecast: `pjm_load_regime`. Newest hour surprise: `pjm_load_surprise`.
+- Load versus the day-ahead forecast: `pjm_load_regime`. Newest hour surprise: `pjm_load_surprise`. Past hourly subregion demand: `pjm_load_hourly_history`.
 - Current weather across zones: `pjm_weather_now`. Hourly series or a past window: `pjm_weather_hourly`.
 - How load moves with temperature: `pjm_weather_load_sensitivity`. Expected PJM load in MW with a 90% band: `pjm_load_weather_fit`.
 - Tails, outages, and fuel stress together: `pjm_load_outlook_card`. Newest hour only: `pjm_load_surprise`.
+- Current GPU mark: `gpu_rental_spot`. Past hourly GPU marks: `gpu_price_history`.
 - Fair value when volatility is known: `option_price`. Invert a market premium: `option_implied_vol`.
 
 ## Guards

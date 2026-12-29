@@ -4,6 +4,7 @@ import {
   GATEWAY_VERSION,
   draftRemoteUrl,
 } from "./config.js";
+import { catalogExtras } from "./catalog.js";
 import { TOOLS, listTools } from "./tools.js";
 import { allowlist } from "./upstream.js";
 
@@ -11,7 +12,8 @@ const PRICE = Object.fromEntries(
   allowlist.tools.map((t) => [t.name, t.paid ? t.priceUsd : "free"]),
 );
 
-export function fleetCatalog() {
+export async function fleetCatalog({ fetchImpl } = {}) {
+  const extras = await catalogExtras({ fetchImpl });
   return {
     gateway: {
       name: GATEWAY_NAME,
@@ -33,6 +35,10 @@ export function fleetCatalog() {
           : `${route.method} ${allowlist.services[route.service].origin}${route.path}`,
       };
     }),
+    zones: extras.zones,
+    gpus: extras.gpus,
+    samples: extras.samples,
+    freshness: extras.freshness,
     links: Object.values(allowlist.services).map((s) => s.origin),
   };
 }
@@ -47,6 +53,10 @@ function sampleCall(name) {
       };
     case "gpu_rental_spot":
       return { gpu: "H100-SXM", pricing: "on_demand" };
+    case "gpu_price_history":
+      return { gpu: "H100-SXM", tenor: "spot" };
+    case "pjm_load_hourly_history":
+      return { group: "total", days: 7, interval: "day" };
     case "option_price":
       return {
         spot: 100,
@@ -115,6 +125,9 @@ export function llmsTxt() {
   lines.push("PJM zones: BGE, PEPCO, DOM, PSEG, JCPL, RTO.");
   lines.push(
     "GPU names: H100-SXM, H100-PCIe, H200, A100-80GB, A100-40GB, B200, B300, L40S, A10, RTX-4090.",
+  );
+  lines.push(
+    "EIA-930 subregions for pjm_load_hourly_history: AE, BC, DPL, DOM, JC, PE, PEP, PS, RECO, AEP, AP, ATSI, CE, DAY, DEOK, DUQ, EKPC, PN.",
   );
   lines.push(
     "pjm_weather_load_sensitivity returns the load slope versus temperature and the latest residual. pjm_load_weather_fit returns expected PJM load in MW with a 90% band.",

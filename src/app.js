@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resetCatalogCache } from "./catalog.js";
 import {
   GATEWAY_NAME,
   GATEWAY_VERSION,
@@ -23,11 +24,14 @@ import { handleRpc, readClientInfo, requestVersion } from "./protocol.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const iconPng = readFileSync(join(here, "..", "public", "icon.png"));
+const installMd = readFileSync(join(here, "..", "install.md"), "utf8");
+const skillMd = readFileSync(join(here, "..", "SKILL.md"), "utf8");
 
 const hits = new Map();
 
 export function resetRateLimit() {
   hits.clear();
+  resetCatalogCache();
 }
 
 function originAllowed(origin) {
@@ -133,6 +137,12 @@ export function createHandler({ fetchImpl } = {}) {
         send(res, 200, iconPng, { "Content-Type": "image/png" });
         return;
       }
+      if (req.method === "GET" && (url.pathname === "/install.md" || url.pathname === "/SKILL.md")) {
+        send(res, 200, url.pathname === "/install.md" ? installMd : skillMd, {
+          "Content-Type": "text/markdown; charset=utf-8",
+        });
+        return;
+      }
       if (url.pathname === "/mcp" && req.method === "GET") {
         send(res, 405, { error: "method_not_allowed" }, { Allow: "POST" });
         return;
@@ -173,6 +183,7 @@ export function createHandler({ fetchImpl } = {}) {
       const clientClass = classifyClient({
         clientName: clientInfo?.name,
         userAgent,
+        origin: req.headers.origin,
       });
       const fingerprint = fingerprintOf({
         ipHash,

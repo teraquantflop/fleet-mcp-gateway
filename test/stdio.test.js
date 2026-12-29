@@ -110,14 +110,14 @@ test("stdio initialize, tools/list, free call, paid terms, unknown method, notif
   assert.equal(replies[0].result.serverInfo.name, "fleet-mcp-gateway");
 
   assert.equal(replies[1].id, 2);
-  assert.equal(replies[1].result.tools.length, 11);
+  assert.equal(replies[1].result.tools.length, 13);
   assert.deepEqual(
     replies[1].result.tools.map((tool) => tool.name),
     listTools().map((tool) => tool.name),
   );
 
   assert.equal(replies[2].id, 3);
-  assert.equal(replies[2].result.structuredContent.tools.length, 11);
+  assert.equal(replies[2].result.structuredContent.tools.length, 13);
 
   assert.equal(replies[3].id, 4);
   assert.equal(replies[3].result.structuredContent.z, -1.1);

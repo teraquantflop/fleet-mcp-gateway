@@ -109,12 +109,12 @@ export const TOOLS = [
     name: "fleet_catalog",
     title: "Fleet tool catalog",
     description:
-      "Lists all 11 gateway tools with free or paid status, listed cost, a sample call and the upstream route, plus gateway payment instructions. Free, served by the gateway itself with no upstream call. Use it to pick a tool or check a price before calling; not for data. For PJM load versus forecast use pjm_load_regime; for current weather use pjm_weather_now. Takes no arguments. Example: {}.",
+      "Lists all 13 gateway tools with free or paid status, listed cost, a sample call and the upstream route, plus zones, GPU names, free demo samples and per-upstream freshness. Free. Use it to pick a tool or check a price before calling; not for live series data. For PJM load versus forecast use pjm_load_regime; for current weather use pjm_weather_now. A slow upstream leaves that sample or freshness row empty and still returns the catalog. Takes no arguments. Example: {}.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     outputSchema: {
       type: "object",
       description:
-        'gateway {name, version, transport, endpoint, payment} and tools[] {name, title, priceUsd ("free" or a USD amount), sampleCall, upstream}.',
+        'gateway {name, version, transport, endpoint, payment}, tools[] {name, title, priceUsd ("free" or a USD amount), sampleCall, upstream}, zones[], gpus[], samples {}, and freshness {}.',
       required: ["tools", "gateway"],
       properties: {
         gateway: {
@@ -125,6 +125,25 @@ export const TOOLS = [
           type: "array",
           description:
             'One row per tool: name, title, priceUsd ("free" or a USD amount), sampleCall, and upstream.',
+        },
+        zones: {
+          type: "array",
+          description: "Valid PJM weather zone codes: BGE, PEPCO, DOM, PSEG, JCPL, RTO.",
+        },
+        gpus: {
+          type: "array",
+          description:
+            "Valid canonical GPU names for gpu_rental_spot and gpu_price_history.",
+        },
+        samples: {
+          type: "object",
+          description:
+            "Free unpaid demo fixtures from each upstream. Illustrative, not live paid output.",
+        },
+        freshness: {
+          type: "object",
+          description:
+            "Per-upstream asOf or latest hour, age, and stale flag from free routes. A failed read is marked ok false.",
         },
       },
     },
@@ -264,7 +283,7 @@ export const TOOLS = [
   {
     name: "gpu_rental_spot",
     title: "GPU rental spot mark",
-    description: `Returns the current smoothed GPU rental mark in USD per GPU-hour for one GPU, a comma list, or every tracked GPU: marks[] with bid, mid, ask, mark and volume, plus asOf, ageSeconds and confidence (source count). ${paidBlurb("0.01")} Use it for the current rental price level; it is not a forecast. gpu and pricing are optional; see their schema descriptions for names and series. Example: {"gpu":"H100-SXM","pricing":"on_demand"}.`,
+    description: `Returns the current smoothed GPU rental mark in USD per GPU-hour for one GPU, a comma list, or every tracked GPU: marks[] with bid, mid, ask, mark and volume, plus asOf, ageSeconds and confidence (source count). When several GPUs are returned, read marks cheapest first by mark. ${paidBlurb("0.01")} Use it for the current rental price level; it is not a forecast and not a history series (use gpu_price_history). gpu and pricing are optional; see their schema descriptions for names and series. Example: {"gpu":"H100-SXM","pricing":"on_demand"}.`,
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -477,6 +496,189 @@ export const TOOLS = [
           description: "True when the solver converged on a volatility.",
         },
       },
+    },
+    annotations: ANNOTATIONS,
+  },
+  {
+    name: "gpu_price_history",
+    title: "GPU rental mark history",
+    description: `Returns past hourly GPU rental marks for one GPU and tenor, plus summary first, last, change, changePct, min, max and mean. ${paidBlurb("0.02")} Use this when you need past hourly GPU rental marks over a window, or its change, low and high. Not for the current mark (use gpu_rental_spot). Empty points with status=warming means the series is not ready, not a zero price. Example: {"gpu":"H100-SXM","tenor":"spot"}.`,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["gpu"],
+      properties: {
+        gpu: {
+          type: "string",
+          enum: [
+            "H100-SXM",
+            "H100-PCIe",
+            "H200",
+            "A100-80GB",
+            "A100-40GB",
+            "B200",
+            "B300",
+            "L40S",
+            "A10",
+            "RTX-4090",
+          ],
+          description:
+            "One canonical GPU: H100-SXM, H100-PCIe, H200, A100-80GB, A100-40GB, B200, B300, L40S, A10, RTX-4090. Use gpu_rental_spot for the current mark.",
+          example: "H100-SXM",
+        },
+        tenor: {
+          type: "string",
+          enum: ["spot", "1w", "1m"],
+          default: "spot",
+          description:
+            "Which mark series: spot (default), 1w, or 1m. 1w and 1m are trailing medians unless a source published a reserved price.",
+          example: "spot",
+        },
+        from: {
+          type: "string",
+          description:
+            "Window start, inclusive, ISO-8601. Send with to. Omit both for the trailing 168 hours.",
+        },
+        to: {
+          type: "string",
+          description:
+            "Window end, exclusive, ISO-8601. A window over 2160 hours is rejected upstream with HTTP 400.",
+        },
+        maxPoints: {
+          type: "integer",
+          minimum: 1,
+          maximum: 500,
+          description:
+            "Thin the returned points evenly to at most this many. The summary uses all points.",
+        },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      description:
+        "Hourly GPU rental mark history from ai-compute /v1/compute/history, plus a gateway summary {points, first, last, change, changePct, min, max, mean} computed from mark. Fields: gpuType, tenor, unit USD/GPU-hour, from, to, asOf, points[] {t, bid, mid, ask, mark}, cadence, medianIntervalSeconds, ageSeconds, optional status=warming, confidence, disclaimer.",
+      properties: {
+        gpuType: { type: "string", description: "The requested canonical GPU." },
+        summary: {
+          type: "object",
+          description:
+            "first, last, change, changePct, min, max, and mean of mark, skipping nulls. Computed by the gateway from all returned points.",
+        },
+        points: {
+          type: "array",
+          description: "Hourly rows with t, bid, mid, ask, and mark. May be thinned by maxPoints.",
+        },
+      },
+      additionalProperties: true,
+    },
+    annotations: ANNOTATIONS,
+  },
+  {
+    name: "pjm_load_hourly_history",
+    title: "PJM hourly load history by subregion",
+    description: `Returns past hourly PJM demand in MW by EIA-930 subregion, East/West, or the sum of all 18, over up to 120 days, plus summary first, last, change, changePct, min, max and mean. ${paidBlurb("0.02")} Use this when you need a past hourly PJM demand series. Not for the current regime (use pjm_load_regime) or weather (use pjm_weather_hourly). Subregion codes differ from weather zones. Data is preliminary EIA-930 and can lag more than a day; check asOf and coverage.missingHours. Example: {"group":"total","days":7,"interval":"day"}.`,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        subregions: {
+          description:
+            'EIA-930 subregion codes, or "all" (default). East: AE, BC, DPL, DOM, JC, PE, PEP, PS, RECO. West: AEP, AP, ATSI, CE, DAY, DEOK, DUQ, EKPC, PN. These are not the weather zones BGE, PEPCO, DOM, PSEG, JCPL, RTO.',
+          oneOf: [
+            { type: "string", enum: ["all"] },
+            {
+              type: "array",
+              items: {
+                type: "string",
+                enum: [
+                  "AE",
+                  "BC",
+                  "DPL",
+                  "DOM",
+                  "JC",
+                  "PE",
+                  "PEP",
+                  "PS",
+                  "RECO",
+                  "AEP",
+                  "AP",
+                  "ATSI",
+                  "CE",
+                  "DAY",
+                  "DEOK",
+                  "DUQ",
+                  "EKPC",
+                  "PN",
+                ],
+              },
+            },
+          ],
+        },
+        group: {
+          type: "string",
+          enum: ["subregion", "east_west", "total"],
+          default: "subregion",
+          description:
+            "Return each subregion, East and West sums, or the sum of all 18. A sum is null for an hour if any member is null.",
+        },
+        days: {
+          type: "integer",
+          minimum: 1,
+          maximum: 120,
+          default: 7,
+          description:
+            "Trailing days ending at the latest stored hour. Ignored when start is set. Capped at 120 because upstream retention is about 130-150 days.",
+        },
+        start: {
+          type: "string",
+          description:
+            "Inclusive start: YYYY-MM-DDTHH (UTC hour ending), an ISO instant, or YYYY-MM-DD.",
+        },
+        end: {
+          type: "string",
+          description: "Inclusive end, same forms as start.",
+        },
+        interval: {
+          type: "string",
+          enum: ["hour", "day"],
+          default: "hour",
+          description:
+            "hour returns hourly MW. day returns daily mean, min, max and sum-of-hours (MWh) in America/New_York days.",
+        },
+        maxPoints: {
+          type: "integer",
+          minimum: 1,
+          maximum: 1000,
+          default: 336,
+          description:
+            "Cap on returned rows, keeping the most recent. The response says when it was truncated.",
+        },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      description:
+        "Gateway-shaped PJM hourly load history: unit MW, asOf, dataLagMinutes, preliminary, revised, window, group, interval, coverage {expectedHours, returnedHours, missingHours}, summary per series {first, last, change, changePct, min, max, mean, peakAt}, hours[], truncated, credit, disclaimer.",
+      properties: {
+        asOf: {
+          type: ["string", "null"],
+          description: "UTC end of the latest stored hour, ISO-8601.",
+        },
+        coverage: {
+          type: "object",
+          description: "expectedHours, returnedHours, and missingHours in the window.",
+        },
+        summary: {
+          type: "object",
+          description:
+            "Per returned series: first, last, change, changePct, min, max, mean, and peakAt.",
+        },
+        hours: {
+          type: "array",
+          description: "Hourly or daily rows after grouping, interval, and maxPoints.",
+        },
+      },
+      additionalProperties: true,
     },
     annotations: ANNOTATIONS,
   },

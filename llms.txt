@@ -15,11 +15,14 @@ Stateless keyless MCP gateway. POST /mcp. Free starter tools answer simple quest
 - gpu_rental_spot ($0.01): GPU rental spot mark
 - option_price ($0.01): Option fair value and Greeks
 - option_implied_vol ($0.03): Option implied volatility
+- gpu_price_history ($0.02): GPU rental mark history
+- pjm_load_hourly_history ($0.02): PJM hourly load history by subregion
 
 ## Zones and GPU names
 
 PJM zones: BGE, PEPCO, DOM, PSEG, JCPL, RTO.
 GPU names: H100-SXM, H100-PCIe, H200, A100-80GB, A100-40GB, B200, B300, L40S, A10, RTX-4090.
+EIA-930 subregions for pjm_load_hourly_history: AE, BC, DPL, DOM, JC, PE, PEP, PS, RECO, AEP, AP, ATSI, CE, DAY, DEOK, DUQ, EKPC, PN.
 pjm_weather_load_sensitivity returns the load slope versus temperature and the latest residual. pjm_load_weather_fit returns expected PJM load in MW with a 90% band.
 
 ## Payment

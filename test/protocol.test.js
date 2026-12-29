@@ -116,7 +116,7 @@ test("modern tools/list carries resultType, ttlMs, cacheScope", async () => {
     assert.equal(json.result.resultType, "complete");
     assert.equal(json.result.cacheScope, "public");
     assert.equal(typeof json.result.ttlMs, "number");
-    assert.equal(json.result.tools.length, 11);
+    assert.equal(json.result.tools.length, 13);
   });
 });
 
@@ -154,9 +154,9 @@ test("invalid Origin is 403", async () => {
   });
 });
 
-test("tools/list stays under 40 KB after TDQS metadata", async () => {
+test("tools/list stays under 60 KB after history tools", async () => {
   await withServer(async (base) => {
     const { text } = await rpc(base, { jsonrpc: "2.0", id: 6, method: "tools/list" });
-    assert.ok(text.length < 40_000, `tools/list is ${text.length} bytes`);
+    assert.ok(text.length < 60_000, `tools/list is ${text.length} bytes`);
   });
 });

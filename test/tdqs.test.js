@@ -16,7 +16,7 @@ function inputProperties(tool) {
 
 test("every tool has a title, annotations, and descriptions on every input property", () => {
   const tools = listTools();
-  assert.equal(tools.length, 11);
+  assert.equal(tools.length, 13);
   for (const tool of tools) {
     assert.ok(tool.title, `${tool.name} is missing a title`);
     assert.equal(typeof tool.annotations?.readOnlyHint, "boolean", tool.name);

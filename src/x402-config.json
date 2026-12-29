@@ -1,0 +1,22 @@
+{
+  "note": "Gateway-issued x402 terms for paid tools that wrap a free upstream route. payTo values were read from pjm-nowcast live discovery and an unpaid 402 on 2026-12-29. Existing paid tools still pass through the upstream challenge and do not use this file.",
+  "priceUsd": "0.02",
+  "amountAtomic": "20000",
+  "maxTimeoutSeconds": 300,
+  "facilitatorUrl": "https://facilitator.payai.network",
+  "payTo": {
+    "eip155:8453": "0xd5423e00172cc3f2eb8754d93ffef08c4cab453f",
+    "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": "DCi9X5mmacNGLeJvCw9fdWgX3G8V4QquDn4EuXATkcYr"
+  },
+  "assets": {
+    "eip155:8453": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+  },
+  "extra": {
+    "eip155:8453": { "name": "USD Coin", "version": "2" },
+    "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": {
+      "feePayer": "CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww",
+      "transactionVersions": [0, 1]
+    }
+  }
+}

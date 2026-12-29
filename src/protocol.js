@@ -10,6 +10,7 @@ import {
   paidEnabled,
 } from "./config.js";
 import { fleetCatalog } from "./docs.js";
+import { shapeLoadHistory, withGpuHistorySummary } from "./history.js";
 import {
   decodePaymentRequired,
   decodeSettlement,
@@ -17,7 +18,9 @@ import {
   payerFromSettlement,
   paymentRequiredResult,
 } from "./payment.js";
+import { getPrompt, listPrompts } from "./prompts.js";
 import { withRegimeState } from "./regime.js";
+import { gatewayPaidChallenge, verifyAndSettle } from "./settle.js";
 import { TOOL_BY_NAME, listTools } from "./tools.js";
 import { callUpstream, routeForTool } from "./upstream.js";
 import { fixHint, validateToolArguments } from "./validate.js";
@@ -200,7 +203,7 @@ export async function handleRpc({ req, message, fetchImpl }) {
     const negotiated = negotiateInitialize(message?.params?.protocolVersion);
     const result = {
       protocolVersion: negotiated,
-      capabilities: { tools: {} },
+      capabilities: { tools: {}, prompts: {} },
       serverInfo: { name: GATEWAY_NAME, version: GATEWAY_VERSION },
       instructions:
         'Call fleet_catalog to list tools and prices. Free: pjm_load_regime, pjm_weather_now, pjm_weather_load_sensitivity, fleet_catalog. Paid tools return live x402 terms until payment is supplied in _meta["x402/payment"].',
@@ -216,7 +219,7 @@ export async function handleRpc({ req, message, fetchImpl }) {
     const result = withModern(
       {
         supportedVersions: SUPPORTED_VERSIONS,
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, prompts: {} },
         _meta: {
           "io.modelcontextprotocol/serverInfo": {
             name: GATEWAY_NAME,
@@ -247,6 +250,28 @@ export async function handleRpc({ req, message, fetchImpl }) {
     return {
       status: 200,
       body: rpcResult(id, withModern({ tools }, modern, true)),
+    };
+  }
+
+  if (method === "prompts/list") {
+    return {
+      status: 200,
+      body: rpcResult(id, withModern({ prompts: listPrompts() }, modern, true)),
+    };
+  }
+
+  if (method === "prompts/get") {
+    const name = message?.params?.name;
+    const prompt = getPrompt(name, message?.params?.arguments || {});
+    if (!prompt) {
+      return {
+        status: 200,
+        body: rpcError(id, { code: -32602, message: `Unknown prompt: ${name}` }),
+      };
+    }
+    return {
+      status: 200,
+      body: rpcResult(id, withModern(prompt, modern)),
     };
   }
 
@@ -303,7 +328,7 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
   }
 
   if (name === "fleet_catalog") {
-    const body = fleetCatalog();
+    const body = await fleetCatalog({ fetchImpl });
     return {
       status: 200,
       body: rpcResult(id, withModern(jsonContent(body), modern)),
@@ -337,6 +362,20 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
   }
 
   const client = req.clientContext || {};
+
+  if (route.gatewayPaid) {
+    return handleGatewayPaid({
+      id,
+      name,
+      args,
+      payment,
+      route,
+      modern,
+      fetchImpl,
+      client,
+    });
+  }
+
   let upstream;
   try {
     upstream = await callUpstream({
@@ -473,6 +512,7 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
 
   let body = upstream.json;
   if (name === "pjm_load_regime") body = withRegimeState(body);
+  if (name === "gpu_price_history") body = withGpuHistorySummary(body, args.maxPoints);
 
   const result = withModern(jsonContent(body), modern);
   let payerAddress;
@@ -495,5 +535,116 @@ async function handleToolCall({ req, message, modern, fetchImpl }) {
     upstreamLatencyMs: upstream.latencyMs,
     priceUsd: route.priceUsd,
     payerAddress,
+  };
+}
+
+async function handleGatewayPaid({
+  id,
+  name,
+  args,
+  payment,
+  route,
+  modern,
+  fetchImpl,
+  client,
+}) {
+  const challenge = gatewayPaidChallenge(name, TOOL_BY_NAME.get(name)?.title);
+  if (!payment) {
+    return {
+      status: 200,
+      body: rpcResult(id, paymentRequiredResult(challenge, name, route.priceUsd, modern)),
+      tool: name,
+      resultClass: "payment_required",
+      priceUsd: route.priceUsd,
+    };
+  }
+
+  const settled = await verifyAndSettle({ payment, challenge, fetchImpl });
+  if (!settled.ok) {
+    const failed = {
+      ...challenge,
+      error: settled.message || "Payment verification failed",
+    };
+    return {
+      status: 200,
+      body: rpcResult(id, paymentRequiredResult(failed, name, route.priceUsd, modern)),
+      tool: name,
+      resultClass: "error",
+      priceUsd: route.priceUsd,
+      upstreamError: settled.reason,
+      upstreamErrorClass: settled.reason,
+    };
+  }
+
+  let upstream;
+  try {
+    upstream = await callUpstream({
+      route: { ...route, name, paid: false },
+      args,
+      paymentHeader: null,
+      client,
+      fetchImpl,
+      cache: true,
+    });
+  } catch (err) {
+    return {
+      status: 200,
+      body: rpcResult(
+        id,
+        withModern(
+          {
+            isError: true,
+            content: [{ type: "text", text: `Upstream error: ${err.message}` }],
+          },
+          modern,
+        ),
+      ),
+      tool: name,
+      resultClass: "error",
+      upstream: route.service,
+      upstreamError: err.upstreamError || err.message,
+      upstreamErrorClass: err.upstreamErrorClass || err.code || err.name || "error",
+      priceUsd: route.priceUsd,
+    };
+  }
+
+  if (upstream.status !== 200) {
+    return {
+      status: 200,
+      body: rpcResult(
+        id,
+        withModern(
+          {
+            isError: true,
+            content: [{ type: "text", text: `Upstream returned HTTP ${upstream.status}` }],
+            structuredContent: upstream.json,
+          },
+          modern,
+        ),
+      ),
+      tool: name,
+      resultClass: "error",
+      upstream: route.service,
+      upstreamStatus: upstream.status,
+      priceUsd: route.priceUsd,
+    };
+  }
+
+  const body = shapeLoadHistory(upstream.json, args);
+  const result = withModern(jsonContent(body), modern);
+  if (settled.settlement) {
+    result._meta = { ...(result._meta || {}), "x402/payment-response": settled.settlement };
+  }
+  return {
+    status: 200,
+    body: rpcResult(id, result),
+    tool: name,
+    resultClass: "paid_ok",
+    upstream: route.service,
+    upstreamStatus: upstream.status,
+    upstreamAttempts: upstream.attempts,
+    upstreamLatencyMs: upstream.latencyMs,
+    priceUsd: route.priceUsd,
+    payerAddress: settled.payer,
   };
 }

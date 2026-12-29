@@ -68,6 +68,13 @@ export function paidEnabled() {
   return envFlag("PAID_ENABLED", true);
 }
 
+export function gatewaySettleEnabled() {
+  return envFlag("GATEWAY_SETTLE_ENABLED", true);
+}
+
+export const CATALOG_FETCH_TIMEOUT_MS = 1500;
+export const CATALOG_CACHE_TTL_MS = 45_000;
+
 export function loggingEnabled() {
   return envFlag("LOG_REQUESTS", true);
 }

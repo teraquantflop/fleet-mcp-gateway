@@ -6,7 +6,7 @@ import { listTools } from "../src/tools.js";
 
 test("every tool has title, annotations, schemas, and an example in the description", () => {
   const tools = listTools();
-  assert.equal(tools.length, 11);
+  assert.equal(tools.length, 13);
   for (const tool of tools) {
     assert.ok(tool.title);
     assert.equal(tool.annotations.readOnlyHint, true);
@@ -155,14 +155,20 @@ test("paid retry relays PAYMENT-SIGNATURE and settlement meta", async () => {
   );
 });
 
-test("fleet_catalog lists 11 tools with prices", async () => {
-  await withServer(async (base) => {
-    const { json } = await rpc(base, {
-      jsonrpc: "2.0",
-      id: 6,
-      method: "tools/call",
-      params: { name: "fleet_catalog", arguments: {} },
-    });
-    assert.equal(json.result.structuredContent.tools.length, 11);
-  });
+test("fleet_catalog lists 13 tools with prices", async () => {
+  const fetchImpl = mockFetch(async () => jsonResponse(200, { asOf: "2026-12-29T18:00:00Z" }));
+  await withServer(
+    async (base) => {
+      const { json } = await rpc(base, {
+        jsonrpc: "2.0",
+        id: 6,
+        method: "tools/call",
+        params: { name: "fleet_catalog", arguments: {} },
+      });
+      assert.equal(json.result.structuredContent.tools.length, 13);
+      assert.ok(json.result.structuredContent.zones.includes("RTO"));
+      assert.ok(json.result.structuredContent.gpus.includes("H100-SXM"));
+    },
+    { fetchImpl },
+  );
 });
