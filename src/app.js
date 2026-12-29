@@ -9,6 +9,7 @@ import {
   allowedOrigins,
 } from "./config.js";
 import { llmsTxt, serverCard, serverJson } from "./docs.js";
+import { docsHtml, robotsTxt, sitemapXml } from "./public-docs.js";
 import {
   fulfillGatewayPaid,
   parseGatewayPaidArgs,
@@ -123,6 +124,22 @@ export function createHandler({ fetchImpl } = {}) {
     };
 
     try {
+      if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/docs")) {
+        send(res, 200, docsHtml(), { "Content-Type": "text/html; charset=utf-8" });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/install") {
+        send(res, 200, installMd, { "Content-Type": "text/markdown; charset=utf-8" });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/robots.txt") {
+        send(res, 200, robotsTxt(), { "Content-Type": "text/plain; charset=utf-8" });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/sitemap.xml") {
+        send(res, 200, sitemapXml(), { "Content-Type": "application/xml; charset=utf-8" });
+        return;
+      }
       if (req.method === "GET" && url.pathname === "/health") {
         send(res, 200, { ok: true, service: GATEWAY_NAME, version: GATEWAY_VERSION });
         logRequest({ ...logBase, method: "GET /health", result: "ok", latencyMs: Date.now() - started });

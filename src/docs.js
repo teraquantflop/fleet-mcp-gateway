@@ -43,7 +43,7 @@ export async function fleetCatalog({ fetchImpl } = {}) {
   };
 }
 
-function sampleCall(name) {
+export function sampleCall(name) {
   switch (name) {
     case "pjm_weather_hourly":
       return {
