@@ -203,7 +203,7 @@ export async function handleRpc({ req, message, fetchImpl }) {
       capabilities: { tools: {} },
       serverInfo: { name: GATEWAY_NAME, version: GATEWAY_VERSION },
       instructions:
-        "Free starter tools answer simple questions. Paid tools return live x402 terms until payment is supplied in _meta.",
+        'Call fleet_catalog to list tools and prices. Free: pjm_load_regime, pjm_weather_now, pjm_weather_load_sensitivity, fleet_catalog. Paid tools return live x402 terms until payment is supplied in _meta["x402/payment"].',
     };
     return {
       status: 200,
@@ -224,7 +224,7 @@ export async function handleRpc({ req, message, fetchImpl }) {
           },
         },
         instructions:
-          "Use fleet_catalog first. Free tools need no payment. Paid tools return x402 terms inline.",
+          'Call fleet_catalog to list tools and prices. Free: pjm_load_regime, pjm_weather_now, pjm_weather_load_sensitivity, fleet_catalog. Paid tools return live x402 terms until payment is supplied in _meta["x402/payment"].',
       },
       true,
       true,
