@@ -66,5 +66,6 @@ Live unpaid integration uses `User-Agent: fleet-mcp-audit/1.0`. Paid settlement 
 - Surface weather observations (ASOS): Iowa Environmental Mesonet, Iowa State University, with thanks, and the U.S. National Weather Service.
 - Nuclear reactor status: U.S. Nuclear Regulatory Commission.
 - GPU compute prices: public GPU rental price aggregator feeds.
+  - Source: [GPU Table](https://gputable.dev). Attribute [GPU Table](https://gputable.dev) when republishing those rows. The upstream service returns aggregated price marks and does not relay individual provider links (`source_url`).
 - Option pricing and implied volatility: calculated from inputs supplied by the caller.
 - The gateway proxies the upstream fleet services, which compute derived results. Data and derived results are provided as is.
