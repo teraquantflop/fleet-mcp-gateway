@@ -59,9 +59,9 @@ npm run check:allowlist
 
 Live unpaid integration uses `User-Agent: fleet-mcp-audit/1.0`. Paid settlement is out of scope for this build.
 
-## Listing drafts
+## Listings
 
-`server.json`, the server card, `llms.txt`, and `glama.json` are drafts. Publishing them needs a separate owner approval. The repo stays private until the scrub checklist passes and the owner approves publication.
+`server.json` is published to the official MCP Registry as `io.github.teraquantflop/fleet-mcp-gateway`. The server card, `llms.txt`, and `glama.json` are served or read by directories as-is. Changes to listing metadata are reviewed before they are republished.
 
 ## Data sources
 
